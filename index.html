@@ -1,0 +1,2304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05060f">
+<title>PAC-MAN ULTIMATE - UNLIMITED ARCADE</title>
+<style>
+/* ============ PAC-MAN ULTIMATE - single-file arcade game ============ */
+:root{
+  --bg:#05060f; --bg2:#0a0c1c; --panel:#0d1024; --accent:#4353ff; --accent2:#ffd23f;
+  --text:#e8ecff; --dim:#8b93c8; --glow:#4353ff; --pac:#ffd23f; --danger:#ff3b30; --ok:#39d98a;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden}
+body{
+  background:var(--bg); color:var(--text);
+  font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  touch-action:manipulation;
+}
+#bg-fx{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(1200px 700px at 50% -10%, var(--bg2), transparent 70%),
+             radial-gradient(900px 600px at 90% 110%, var(--bg2), transparent 60%);
+  transition:background .4s}
+#scanlines{position:fixed;inset:0;z-index:60;pointer-events:none;opacity:.28;
+  background:repeating-linear-gradient(0deg,transparent 0 2px,rgba(0,0,0,.14) 2px 3px)}
+.screen{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column}
+.hidden{display:none !important}
+/* ---------- Main menu ---------- */
+#screen-menu{align-items:center;justify-content:center;gap:14px;padding:18px;overflow:auto}
+.logo-row{display:flex;align-items:center;gap:14px}
+.logo-pac{width:64px;height:64px;border-radius:50%;background:var(--pac);position:relative;
+  box-shadow:0 0 24px var(--pac);flex:0 0 auto}
+.logo-pac .mouth{position:absolute;inset:0;background:var(--bg);border-radius:0;
+  clip-path:polygon(50% 50%,100% 0,100% 100%);animation:chomp .55s ease-in-out infinite alternate}
+.logo-pac .eye{position:absolute;width:8px;height:8px;border-radius:50%;background:#111;top:12px;left:34px}
+@keyframes chomp{from{clip-path:polygon(50% 50%,100% 0,100% 100%)}to{clip-path:polygon(50% 50%,100% 46%,100% 54%)}}
+.logo-dots{display:flex;gap:14px}
+.logo-dots i{width:10px;height:10px;border-radius:50%;background:var(--accent2);box-shadow:0 0 10px var(--accent2);
+  animation:dotmove 1.1s linear infinite}
+.logo-dots i:nth-child(2){animation-delay:.28s}.logo-dots i:nth-child(3){animation-delay:.56s}
+@keyframes dotmove{0%{transform:translateX(10px);opacity:1}90%{opacity:1}100%{transform:translateX(-26px);opacity:0}}
+.logo-title{font-size:clamp(26px,6vw,52px);letter-spacing:4px;font-weight:800;text-align:center;
+  color:var(--accent2);text-shadow:0 0 18px var(--glow),0 0 40px var(--glow)}
+.logo-title span{color:var(--text);text-shadow:0 0 18px var(--accent)}
+.logo-sub{letter-spacing:8px;color:var(--dim);font-size:clamp(10px,2vw,14px);text-align:center}
+.menu-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;width:min(720px,94vw);margin-top:8px}
+.menu-foot{color:var(--dim);font-size:13px;letter-spacing:1px;display:flex;gap:18px;flex-wrap:wrap;justify-content:center}
+.menu-foot b{color:var(--accent2)}
+/* ---------- Buttons ---------- */
+.btn{cursor:pointer;border:1px solid var(--accent);color:var(--text);border-radius:10px;
+  background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(0,0,0,.25));
+  padding:12px 14px;font-size:14px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;
+  box-shadow:0 0 10px rgba(0,0,0,.5),inset 0 0 12px rgba(255,255,255,.03);
+  transition:transform .12s,box-shadow .2s,background .2s;font-family:inherit}
+.btn:hover{transform:translateY(-1px);box-shadow:0 0 16px var(--glow);background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(0,0,0,.2))}
+.btn:active{transform:scale(.96)}
+.btn:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+.btn.primary{background:var(--accent);color:#04060f;box-shadow:0 0 18px var(--glow);border-color:transparent}
+.btn.gold{background:var(--accent2);color:#1a1200;border-color:transparent;box-shadow:0 0 18px var(--accent2)}
+.btn.danger{border-color:var(--danger);color:#ffb4b0}
+.btn.small{padding:7px 10px;font-size:12px;border-radius:8px}
+.btn.icon{padding:8px 11px;font-size:16px;line-height:1}
+.btn[disabled]{opacity:.4;pointer-events:none}
+.btn.selected{background:var(--accent);color:#04060f;box-shadow:0 0 20px var(--glow)}
+/* ---------- Game screen / HUD ---------- */
+#screen-game{z-index:2}
+#hud{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;padding:8px 12px;
+  background:linear-gradient(180deg,var(--panel),transparent);border-bottom:1px solid rgba(255,255,255,.06);
+  font-size:clamp(10px,1.7vw,13.5px);letter-spacing:.6px}
+#hud .logo-mini{font-weight:800;color:var(--accent2);text-shadow:0 0 10px var(--glow);letter-spacing:2px}
+.hud-item{display:flex;flex-direction:column;line-height:1.15}
+.hud-item .lbl{font-size:.72em;color:var(--dim);text-transform:uppercase;letter-spacing:1px}
+.hud-item .val{font-weight:800;color:var(--text)}
+.hud-item .val.acc{color:var(--accent2)}
+#hud-effects{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.fx-badge{background:var(--panel);border:1px solid var(--accent);border-radius:6px;padding:2px 6px;font-size:.85em;font-weight:700}
+#hud .spacer{flex:1}
+#canvas-wrap{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:6px}
+#game-canvas{display:block;touch-action:none;border-radius:8px}
+#banner{position:absolute;top:10%;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none;
+  background:rgba(4,6,15,.82);border:1px solid var(--accent);border-radius:14px;padding:14px 26px;
+  box-shadow:0 0 30px var(--glow);opacity:0;transition:opacity .3s,transform .3s;max-width:92%}
+#banner.show{opacity:1;transform:translateX(-50%) scale(1.02)}
+#banner .b-title{font-size:clamp(18px,4vw,30px);font-weight:800;color:var(--accent2);letter-spacing:2px;text-shadow:0 0 14px var(--glow)}
+#banner .b-sub{color:var(--dim);font-size:clamp(11px,2vw,14px);margin-top:4px}
+/* ---------- Touch controls ---------- */
+#touch-controls{display:none;justify-content:space-between;align-items:center;gap:8px;
+  padding:8px 14px calc(10px + env(safe-area-inset-bottom));touch-action:none}
+body.touch #touch-controls{display:flex}
+body.touch[data-touchlayout="joystick"] #dpad{display:none}
+body.touch[data-touchlayout="dpad"] #joystick-base{display:none}
+body.touch[data-touchlayout="none"] #touch-controls{display:none}
+#joystick-base{width:118px;height:118px;border-radius:50%;position:relative;flex:0 0 auto;
+  background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.07),rgba(0,0,0,.35));
+  border:2px solid var(--accent);box-shadow:0 0 14px var(--glow),inset 0 0 20px rgba(0,0,0,.5);touch-action:none}
+#joystick-knob{width:52px;height:52px;border-radius:50%;position:absolute;left:33px;top:33px;
+  background:radial-gradient(circle at 35% 30%,var(--accent),var(--panel));
+  box-shadow:0 0 12px var(--glow);pointer-events:none;transition:transform .05s}
+#touch-mid{display:flex;flex-direction:column;gap:8px;align-items:center}
+#dpad{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px);gap:4px;flex:0 0 auto}
+#dpad .dbtn{border-radius:10px;border:1px solid var(--accent);background:rgba(255,255,255,.05);
+  color:var(--text);font-size:18px;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:pointer}
+#dpad .dbtn:active{background:var(--accent);color:#04060f}
+#dpad .up{grid-area:1/2}#dpad .left{grid-area:2/1}#dpad .right{grid-area:2/3}#dpad .down{grid-area:3/2}
+/* ---------- Modal ---------- */
+#modal-root{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;
+  background:rgba(2,3,8,.66);backdrop-filter:blur(5px);animation:fadein .18s}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+#modal-box{width:min(660px,94vw);max-height:88vh;display:flex;flex-direction:column;
+  background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--accent);
+  border-radius:16px;box-shadow:0 0 40px var(--glow);animation:pop .22s}
+@keyframes pop{from{transform:scale(.94);opacity:0}to{transform:scale(1);opacity:1}}
+#modal-box header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid rgba(255,255,255,.08)}
+#modal-title{font-size:17px;letter-spacing:2px;color:var(--accent2);text-transform:uppercase;text-shadow:0 0 10px var(--glow)}
+#modal-close{background:none;border:none;color:var(--dim);font-size:20px;cursor:pointer;padding:4px 8px}
+#modal-close:hover{color:var(--text)}
+#modal-body{padding:16px 18px;overflow-y:auto;font-size:14px;line-height:1.5}
+#modal-body h3{color:var(--accent2);margin:14px 0 6px;font-size:14px;letter-spacing:1px;text-transform:uppercase}
+#modal-body p{color:var(--dim);margin:6px 0}
+.card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:8px 0}
+.card{border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:12px;cursor:pointer;background:rgba(255,255,255,.03);transition:all .15s}
+.card:hover{border-color:var(--accent);box-shadow:0 0 12px var(--glow)}
+.card.selected{border-color:var(--accent2);box-shadow:0 0 16px var(--accent2);background:rgba(255,255,255,.07)}
+.card .c-name{font-weight:800;letter-spacing:1px;margin-bottom:4px}
+.card .c-desc{font-size:12px;color:var(--dim)}
+.swatch{display:flex;gap:5px;margin-top:8px}
+.swatch i{width:20px;height:20px;border-radius:5px;border:1px solid rgba(255,255,255,.2)}
+.row{display:flex;align-items:center;gap:10px;margin:9px 0;flex-wrap:wrap}
+.row label{flex:1;min-width:140px;color:var(--text)}
+.row .hint{font-size:11px;color:var(--dim);width:100%}
+input[type=text],input[type=number]{background:var(--bg);border:1px solid var(--accent);color:var(--text);
+  border-radius:8px;padding:8px 10px;font-size:14px;font-family:inherit;width:130px}
+input[type=range]{accent-color:var(--accent);width:130px}
+input[type=color]{width:42px;height:32px;border:1px solid var(--accent);border-radius:6px;background:var(--bg);padding:2px;cursor:pointer}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent);cursor:pointer}
+select{background:var(--bg);color:var(--text);border:1px solid var(--accent);border-radius:8px;padding:7px;font-family:inherit}
+/* character rows */
+.char-row{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid rgba(255,255,255,.1);
+  border-radius:10px;margin:6px 0;flex-wrap:wrap;background:rgba(255,255,255,.02)}
+.char-row.active{border-color:var(--accent2);box-shadow:0 0 10px var(--accent2)}
+.char-preview{width:28px;height:28px;border-radius:50%;flex:0 0 auto;
+  background:conic-gradient(from 35deg,var(--pc) 0deg 290deg,transparent 290deg 360deg)}
+.char-name{width:110px !important}
+.char-stats{width:100%;font-size:12px;color:var(--dim);padding:4px 6px;border-top:1px dashed rgba(255,255,255,.1)}
+/* tables & lists */
+.score-table{width:100%;border-collapse:collapse;font-size:13px}
+.score-table th{color:var(--accent2);text-align:left;padding:6px;border-bottom:1px solid var(--accent)}
+.score-table td{padding:6px;border-bottom:1px solid rgba(255,255,255,.07);color:var(--text)}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.stat-cell{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:10px;text-align:center}
+.stat-cell .n{font-size:20px;font-weight:800;color:var(--accent2)}
+.stat-cell .l{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:1px}
+.ach-row{display:flex;gap:10px;align-items:center;padding:9px;border-radius:10px;margin:5px 0;border:1px solid rgba(255,255,255,.1)}
+.ach-row.unlocked{border-color:var(--ok);background:rgba(57,217,138,.07)}
+.ach-row .a-ico{font-size:22px}
+.ach-row .a-name{font-weight:700}
+.ach-row .a-desc{font-size:12px;color:var(--dim)}
+.keymap-grid{display:grid;grid-template-columns:auto repeat(4,1fr);gap:6px;align-items:center;margin:8px 0}
+.keybtn{padding:7px 4px;font-size:11px;min-width:64px}
+.keybtn.capturing{background:var(--accent2);color:#1a1200;animation:pulse .7s infinite alternate}
+@keyframes pulse{from{box-shadow:0 0 6px var(--accent2)}to{box-shadow:0 0 18px var(--accent2)}}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px;font-size:13px}
+.legend div{padding:5px 8px;background:rgba(255,255,255,.03);border-radius:8px}
+/* toasts */
+#toast-root{position:fixed;top:12px;right:12px;z-index:80;display:flex;flex-direction:column;gap:8px;pointer-events:none;max-width:min(340px,86vw)}
+.toast{background:var(--panel);border:1px solid var(--accent);border-left:4px solid var(--accent2);
+  border-radius:10px;padding:10px 14px;font-size:13px;box-shadow:0 0 16px rgba(0,0,0,.6);
+  animation:toastin .25s;transition:opacity .4s,transform .4s}
+.toast.ok{border-left-color:var(--ok)}.toast.warn{border-left-color:var(--danger)}
+.toast.out{opacity:0;transform:translateX(30px)}
+@keyframes toastin{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:none}}
+@media (max-width:640px){
+  #hud{gap:3px 10px;padding:6px 8px}
+  .menu-grid{grid-template-columns:repeat(2,1fr)}
+  #joystick-base{width:104px;height:104px}
+  #joystick-knob{width:46px;height:46px;left:29px;top:29px}
+  #dpad{grid-template-columns:repeat(3,42px);grid-template-rows:repeat(3,42px)}
+}
+@media (max-height:480px) and (orientation:landscape){
+  #touch-controls{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(0deg,rgba(0,0,0,.4),transparent)}
+  #hud .hud-item.opt{display:none}
+}
+</style>
+</head>
+<body>
+<div id="bg-fx"></div>
+
+<!-- ================= MAIN MENU ================= -->
+<div id="screen-menu" class="screen">
+  <div class="logo-row">
+    <div class="logo-pac"><div class="mouth"></div><div class="eye"></div></div>
+    <div class="logo-dots"><i></i><i></i><i></i></div>
+  </div>
+  <h1 class="logo-title">PAC-MAN <span>ULTIMATE</span></h1>
+  <p class="logo-sub">UNLIMITED ARCADE</p>
+  <div class="menu-grid">
+    <button class="btn gold" data-action="play">&#9654; Play Game</button>
+    <button class="btn" id="btn-continue" data-action="continue-game">&#8635; Continue Game</button>
+    <button class="btn" data-action="unlimited">&#8734; Unlimited Pac-Man</button>
+    <button class="btn" data-action="modes">Game Modes</button>
+    <button class="btn" data-action="level">Level Selection</button>
+    <button class="btn" data-action="difficulty">Difficulty</button>
+    <button class="btn" data-action="themes">Themes</button>
+    <button class="btn" data-action="characters">Characters</button>
+    <button class="btn" data-action="howto">How To Play</button>
+    <button class="btn" data-action="settings">Settings</button>
+    <button class="btn" data-action="scores">High Scores</button>
+    <button class="btn" data-action="stats">Statistics</button>
+    <button class="btn" data-action="achievements">Achievements</button>
+  </div>
+  <div class="menu-foot">
+    <span>HI-SCORE <b id="menu-high">0</b></span>
+    <span>MODE <b id="menu-mode">CLASSIC</b></span>
+    <span>LEVEL <b id="menu-level">1</b></span>
+    <span>v1.0 &middot; 100% offline &middot; local play</span>
+  </div>
+</div>
+
+<!-- ================= GAME SCREEN ================= -->
+<div id="screen-game" class="screen hidden">
+  <header id="hud">
+    <span class="logo-mini">PAC&#8209;MAN</span>
+    <div class="hud-item"><span class="lbl">Level</span><span class="val acc" id="hud-level">1</span></div>
+    <div class="hud-item"><span class="lbl">Score</span><span class="val acc" id="hud-score">0</span></div>
+    <div class="hud-item"><span class="lbl">Hi-Score</span><span class="val" id="hud-high">0</span></div>
+    <div class="hud-item"><span class="lbl">Active Pac</span><span class="val" id="hud-name">-</span></div>
+    <div class="hud-item opt"><span class="lbl">Pac-Men</span><span class="val" id="hud-count">1</span></div>
+    <div class="hud-item"><span class="lbl">Lives</span><span class="val" id="hud-lives">3</span></div>
+    <div class="hud-item opt"><span class="lbl">Ghosts</span><span class="val" id="hud-ghosts">4</span></div>
+    <div class="hud-item opt"><span class="lbl">Difficulty</span><span class="val" id="hud-diff">MEDIUM</span></div>
+    <div class="hud-item opt"><span class="lbl">Theme</span><span class="val" id="hud-theme">CLASSIC</span></div>
+    <div id="hud-effects"></div>
+    <span class="spacer"></span>
+    <span class="hud-item opt" id="hud-fps-wrap"><span class="lbl">FPS</span><span class="val" id="hud-fps">60</span></span>
+    <button class="btn icon" id="btn-sound" data-action="sound-toggle" aria-label="Toggle sound">&#128266;</button>
+    <button class="btn icon" id="btn-pause" data-action="pause" aria-label="Pause">&#10074;&#10074;</button>
+  </header>
+  <div id="canvas-wrap">
+    <canvas id="game-canvas"></canvas>
+    <div id="banner"><div class="b-title"></div><div class="b-sub"></div></div>
+  </div>
+  <div id="touch-controls">
+    <div id="joystick-base" aria-label="Virtual joystick"><div id="joystick-knob"></div></div>
+    <div id="touch-mid">
+      <button class="btn small" data-action="switch-char" id="btn-switch">&#8646; Switch</button>
+      <button class="btn small" data-action="pause">&#10074;&#10074; Pause</button>
+    </div>
+    <div id="dpad">
+      <div class="dbtn up" data-action="dpad" data-dir="0" aria-label="Up">&#9650;</div>
+      <div class="dbtn left" data-action="dpad" data-dir="3" aria-label="Left">&#9664;</div>
+      <div class="dbtn right" data-action="dpad" data-dir="1" aria-label="Right">&#9654;</div>
+      <div class="dbtn down" data-action="dpad" data-dir="2" aria-label="Down">&#9660;</div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= MODAL & TOASTS ================= -->
+<div id="modal-root" class="hidden">
+  <div id="modal-box">
+    <header><h2 id="modal-title"></h2><button id="modal-close" data-action="modal-close" aria-label="Close">&#10005;</button></header>
+    <div id="modal-body"></div>
+  </div>
+</div>
+<div id="toast-root"></div>
+<div id="scanlines"></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   PAC-MAN ULTIMATE - UNLIMITED ARCADE
+   Single-file HTML5 arcade game. Vanilla JS + Canvas + Web Audio.
+   Classes: GameManager, Pacman, PacmanManager, PacmanAI, Ghost, GhostAI,
+   Maze, MazeGenerator, LevelManager, CollisionSystem, PowerUpManager,
+   ScoreManager, InputManager, JoystickController, ThemeManager,
+   AudioManager, SaveManager, AchievementManager, ParticleSystem, UIManager
+   ===================================================================== */
+const HAS_DOM = typeof document !== "undefined";
+const IS_TOUCH = HAS_DOM && (("ontouchstart" in window) || (navigator.maxTouchPoints > 0));
+const IS_MOBILE = IS_TOUCH && Math.min(screen.width, screen.height) < 820;
+const DEPLOY_CAP = IS_MOBILE ? 8 : 16;          // simultaneous on-board pac-men (device-aware)
+const PAC_BASE_SPEED = 5.0;                     // tiles per second
+const DIRS = [{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}]; // 0 up, 1 right, 2 down, 3 left
+const DIR_ANGLE = [-Math.PI/2, 0, Math.PI/2, Math.PI];
+const clamp = (v,a,b)=> v<a?a : v>b?b : v;
+const opp = d => (d+2)%4;
+function mulberry32(seed){ let a = seed>>>0; return function(){ a|=0; a=(a+0x6D2B79F5)|0;
+  let t=Math.imul(a^(a>>>15),1|a); t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; }; }
+const esc = s => String(s).split("&").join("&amp;").split("<").join("&lt;").split(">").join("&gt;").split('"').join("&quot;");
+const fmt = n => Math.floor(n).toLocaleString("en-US");
+function sanitizeName(v){ const keep="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -_.";
+  let out=""; for(const ch of String(v)) if(keep.includes(ch)) out+=ch; out=out.trim().slice(0,14); return out||"Pac"; }
+function sanitizeColor(v){ v=String(v||""); if(v.length!==7||v[0]!=="#") return "#ffd23f";
+  const hex="0123456789abcdefABCDEF"; for(let i=1;i<7;i++) if(!hex.includes(v[i])) return "#ffd23f"; return v; }
+const uid = ()=> "pac_" + Date.now().toString(36) + "_" + Math.floor(Math.random()*1e6).toString(36);
+
+/* ============================ THEMES ============================ */
+class ThemeManager{
+  constructor(){
+    this.themes = {
+      classic:{name:"Classic Arcade",bg:"#05060f",bg2:"#0a0c1c",panel:"#0d1024",accent:"#4353ff",accent2:"#ffd23f",
+        text:"#e8ecff",dim:"#8b93c8",wall:"#2f42ff",glow:"#4353ff",dot:"#ffb8ae",pellet:"#ffd23f",
+        fright:"#2135ff",flash:"#f4f6ff",pac:"#ffd23f",slow:"#5a6cff",ambient:"none"},
+      neon:{name:"Neon Cyber",bg:"#040a18",bg2:"#071228",panel:"#08142c",accent:"#00e5ff",accent2:"#b44bff",
+        text:"#dffcff",dim:"#6fa8c9",wall:"#00d9f5",glow:"#00e5ff",dot:"#9be8ff",pellet:"#ff4dd8",
+        fright:"#7a3cff",flash:"#eafcff",pac:"#ffe14d",slow:"#00b3cc",ambient:"sparks"},
+      lava:{name:"Lava Inferno",bg:"#120404",bg2:"#1c0705",panel:"#200a06",accent:"#ff7a1a",accent2:"#ffd23f",
+        text:"#ffe9d6",dim:"#c98d6f",wall:"#ff6a13",glow:"#ff5a00",dot:"#ffc9a3",pellet:"#ffe14d",
+        fright:"#4a2cff",flash:"#fff2e0",pac:"#ffd23f",slow:"#ff9a4d",ambient:"embers"},
+      ice:{name:"Ice World",bg:"#04101f",bg2:"#071a30",panel:"#0a2038",accent:"#7fd8ff",accent2:"#cfefff",
+        text:"#eaf7ff",dim:"#7fa8c9",wall:"#8fdcff",glow:"#9be4ff",dot:"#cfeeff",pellet:"#ffffff",
+        fright:"#3a6cff",flash:"#ffffff",pac:"#ffd23f",slow:"#bfe9ff",ambient:"snow"},
+      galaxy:{name:"Galaxy Space",bg:"#0b0416",bg2:"#140826",panel:"#170a2e",accent:"#d24bff",accent2:"#ff4dd8",
+        text:"#f4e8ff",dim:"#9f7fc9",wall:"#c94dff",glow:"#e06bff",dot:"#e8c9ff",pellet:"#ff4dd8",
+        fright:"#4a2cff",flash:"#fdf4ff",pac:"#ffd23f",slow:"#b44bff",ambient:"stars"}
+    };
+    this.key = "classic";
+  }
+  get current(){ return this.themes[this.key]; }
+  apply(key){
+    if(!this.themes[key]) key="classic";
+    this.key = key;
+    if(HAS_DOM){
+      const t=this.current, r=document.documentElement.style;
+      r.setProperty("--bg",t.bg); r.setProperty("--bg2",t.bg2); r.setProperty("--panel",t.panel);
+      r.setProperty("--accent",t.accent); r.setProperty("--accent2",t.accent2); r.setProperty("--text",t.text);
+      r.setProperty("--dim",t.dim); r.setProperty("--glow",t.glow); r.setProperty("--pac",t.pac);
+      document.querySelector('meta[name="theme-color"]').setAttribute("content",t.bg);
+    }
+    if(typeof G!=="undefined" && G) G.wallDirty = true;
+  }
+}
+/* ============================ SAVE ============================ */
+const SAVE_KEY = "pacman_ultimate_v1";
+function defaultChar(n){
+  const colors=["#ffd23f","#ff5b4d","#4dd2ff","#7dff6a","#ff7bd5","#ffb347","#b44bff","#6affd8"];
+  return { id:uid(), name:"Pac-"+n, color:colors[(n-1)%colors.length], size:85,
+    stats:{dots:0,ghosts:0,deaths:0,powerups:0,bestScore:0,playTime:0}, created:Date.now() };
+}
+function defaultData(){
+  return { version:1,
+    settings:{ theme:"classic", difficulty:"medium", mode:"classic", music:true, sfx:true, volume:0.8,
+      unlimitedLives:false, sharedLives:false, idleAI:true, touchLayout:"both", diagonal:false, showFPS:false,
+      startLevel:1, keymaps:[["KeyI","KeyK","KeyJ","KeyL"],["KeyT","KeyG","KeyF","KeyH"],["Numpad8","Numpad5","Numpad4","Numpad6"]] },
+    roster:[defaultChar(1)], activeId:null,
+    stats:{ dots:0, ghosts:0, deaths:0, powerups:0, levelsCompleted:0, bestLevel:1, bestSurvival:0,
+      created:1, games:0, playTime:0, totalScore:0 },
+    achievements:[], highScores:[], high:0, snapshot:null };
+}
+class SaveManager{
+  constructor(){
+    this.available=false; this.mem={}; this._timer=null; this.warned=false;
+    try{ localStorage.setItem("__pu_test","1"); localStorage.removeItem("__pu_test"); this.available=true; }catch(e){ this.available=false; }
+    this.data=this.load();
+    if(!this.data.activeId || !this.data.roster.some(c=>c.id===this.data.activeId)) this.data.activeId=this.data.roster[0].id;
+  }
+  _get(k){ try{ return this.available? localStorage.getItem(k) : (this.mem[k]||null); }catch(e){ return this.mem[k]||null; } }
+  _set(k,v){ try{ if(this.available) localStorage.setItem(k,v); else this.mem[k]=v; }
+    catch(e){ this.mem[k]=v; if(!this.warned && HAS_DOM && typeof UI!=="undefined" && UI){ this.warned=true; UI.toast("Storage full or unavailable - progress may not persist.","warn"); } } }
+  load(){
+    const d=defaultData();
+    try{
+      const raw=this._get(SAVE_KEY); if(!raw) return d;
+      const p=JSON.parse(raw); if(!p || p.version!==1) return d;
+      const num=(v,a,b,def)=> (typeof v==="number" && isFinite(v))? clamp(v,a,b) : def;
+      const bool=(v,def)=> typeof v==="boolean"? v : def;
+      const s=p.settings||{};
+      d.settings.theme = ["classic","neon","lava","ice","galaxy"].includes(s.theme)? s.theme : "classic";
+      d.settings.difficulty = ["easy","medium","hard"].includes(s.difficulty)? s.difficulty : "medium";
+      d.settings.mode = ["classic","unlimited","team","survival","ai","coop"].includes(s.mode)? s.mode : "classic";
+      d.settings.music=bool(s.music,true); d.settings.sfx=bool(s.sfx,true);
+      d.settings.volume=num(s.volume,0,1,0.8); d.settings.unlimitedLives=bool(s.unlimitedLives,false);
+      d.settings.sharedLives=bool(s.sharedLives,false); d.settings.idleAI=bool(s.idleAI,true);
+      d.settings.touchLayout=["both","joystick","dpad","none"].includes(s.touchLayout)? s.touchLayout:"both";
+      d.settings.diagonal=bool(s.diagonal,false); d.settings.showFPS=bool(s.showFPS,false);
+      d.settings.startLevel=Math.floor(num(s.startLevel,1,1e6,1));
+      if(Array.isArray(s.keymaps)) for(let i=0;i<3;i++) if(Array.isArray(s.keymaps[i]) && s.keymaps[i].length===4)
+        d.settings.keymaps[i]=s.keymaps[i].map(k=>String(k).slice(0,24));
+      if(Array.isArray(p.roster) && p.roster.length){
+        d.roster=p.roster.slice(0,500).map((c,i)=>{ const base=defaultChar(i+1);
+          return { id:typeof c.id==="string"? c.id.slice(0,40):base.id, name:sanitizeName(c.name||base.name),
+            color:sanitizeColor(c.color), size:Math.floor(num(c.size,60,100,85)), created:num(c.created,0,9e15,Date.now()),
+            stats:{ dots:num(c.stats&&c.stats.dots,0,1e12,0), ghosts:num(c.stats&&c.stats.ghosts,0,1e12,0),
+              deaths:num(c.stats&&c.stats.deaths,0,1e12,0), powerups:num(c.stats&&c.stats.powerups,0,1e12,0),
+              bestScore:num(c.stats&&c.stats.bestScore,0,1e15,0), playTime:num(c.stats&&c.stats.playTime,0,1e12,0) } }; });
+      }
+      d.activeId = typeof p.activeId==="string"? p.activeId : d.roster[0].id;
+      for(const k in d.stats) d.stats[k]=num(p.stats&&p.stats[k],0,1e15,d.stats[k]);
+      d.stats.created=Math.max(1,d.stats.created);
+      if(Array.isArray(p.achievements)) d.achievements=p.achievements.filter(a=>typeof a==="string").slice(0,50);
+      if(Array.isArray(p.highScores)) d.highScores=p.highScores.filter(e=>e&&typeof e.score==="number")
+        .map(e=>({score:Math.floor(num(e.score,0,1e15,0)),name:sanitizeName(e.name||"Pac"),mode:String(e.mode||"classic").slice(0,12),
+          level:Math.floor(num(e.level,1,1e6,1)),date:num(e.date,0,9e15,Date.now())})).sort((a,b)=>b.score-a.score).slice(0,10);
+      d.high=Math.floor(num(p.high,0,1e15,0));
+      d.snapshot = (p.snapshot && typeof p.snapshot==="object")? p.snapshot : null;
+      return d;
+    }catch(e){ return d; }
+  }
+  persist(){ if(this._timer) return; this._timer=setTimeout(()=>{ this._timer=null; this.flush(); },350); }
+  flush(){ if(this._timer){ clearTimeout(this._timer); this._timer=null; } this._set(SAVE_KEY, JSON.stringify(this.data)); }
+  reset(){ this.data=defaultData(); this.data.activeId=this.data.roster[0].id; this.flush(); }
+}
+/* ============================ AUDIO (Web Audio API, no files) ============================ */
+class AudioManager{
+  constructor(){ this.ctx=null; this.master=null; this.musicGain=null; this.sfxGain=null;
+    this.musicOn=true; this.sfxOn=true; this.volume=0.8; this._musTimer=null; this._step=0; this._nextT=0; this._lastWaka=0; this._wakaHi=false; }
+  init(){
+    if(this.ctx || !HAS_DOM) return;
+    try{
+      const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+      this.ctx=new AC();
+      this.master=this.ctx.createGain(); this.master.connect(this.ctx.destination);
+      this.musicGain=this.ctx.createGain(); this.musicGain.connect(this.master);
+      this.sfxGain=this.ctx.createGain(); this.sfxGain.connect(this.master);
+      this.setVolume(this.volume); this.setMusic(this.musicOn); this.setSfx(this.sfxOn);
+    }catch(e){ this.ctx=null; }
+  }
+  resume(){ if(this.ctx && this.ctx.state==="suspended") this.ctx.resume().catch(()=>{}); }
+  setVolume(v){ this.volume=v; if(this.master) this.master.gain.value=Math.pow(v,1.4); }
+  setMusic(on){ this.musicOn=on; if(this.musicGain) this.musicGain.gain.value=on?0.16:0; if(on) this.startMusic(); else this.stopMusic(); }
+  setSfx(on){ this.sfxOn=on; if(this.sfxGain) this.sfxGain.gain.value=on?0.5:0; }
+  tone(f,dur,type,vol,slide,when,dest){
+    if(!this.ctx) return;
+    try{
+      const t=(when||this.ctx.currentTime);
+      const o=this.ctx.createOscillator(), g=this.ctx.createGain();
+      o.type=type||"square"; o.frequency.setValueAtTime(f,t);
+      if(slide) o.frequency.exponentialRampToValueAtTime(Math.max(20,slide),t+dur);
+      g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol||0.3,t+0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+      o.connect(g); g.connect(dest||this.sfxGain); o.start(t); o.stop(t+dur+0.02);
+    }catch(e){}
+  }
+  sfx(name){
+    if(!this.ctx||!this.sfxOn) return; this.resume();
+    const t=this.ctx.currentTime, T=(f,d,ty,v,s,w)=>this.tone(f,d,ty,v,s,t+(w||0));
+    switch(name){
+      case "waka": { const now=performance.now(); if(now-this._lastWaka<45) return; this._lastWaka=now;
+        this._wakaHi=!this._wakaHi; T(this._wakaHi?420:300,0.06,"square",0.22,this._wakaHi?300:420); break; }
+      case "power": T(200,0.35,"sawtooth",0.3,820); break;
+      case "ghost": [520,700,980,1240].forEach((f,i)=>T(f,0.07,"square",0.28,null,i*0.05)); break;
+      case "death": T(620,0.7,"sawtooth",0.32,70); T(300,0.5,"triangle",0.2,60,0.15); break;
+      case "levelup": [523,659,784,1047,1319].forEach((f,i)=>T(f,0.12,"square",0.26,null,i*0.09)); break;
+      case "gameover": [392,311,247,196,131].forEach((f,i)=>T(f,0.22,"triangle",0.3,null,i*0.18)); break;
+      case "click": T(700,0.045,"square",0.16,500); break;
+      case "fruit": T(880,0.07,"square",0.25); T(1175,0.09,"square",0.25,null,0.07); break;
+      case "life": [660,880,1320].forEach((f,i)=>T(f,0.1,"triangle",0.3,null,i*0.08)); break;
+      case "speed": T(300,0.16,"square",0.25,950); break;
+      case "shield": T(480,0.2,"sine",0.3,900); break;
+      case "shieldbreak": T(900,0.18,"sawtooth",0.28,220); break;
+      case "freeze": T(1300,0.35,"sine",0.28,320); break;
+      case "double": T(700,0.07,"square",0.25); T(700,0.07,"square",0.25,null,0.1); break;
+      case "magnet": T(380,0.22,"triangle",0.28,640); break;
+      case "achieve": [784,988,1319,1568].forEach((f,i)=>T(f,0.12,"triangle",0.3,null,i*0.09)); break;
+      case "switch": T(500,0.05,"square",0.18,760); break;
+      case "event": T(600,0.1,"square",0.25,900); T(900,0.12,"square",0.25,1200,0.1); break;
+    }
+  }
+  startMusic(){
+    if(!this.ctx||this._musTimer||!this.musicOn) return; this.resume();
+    this._step=0; this._nextT=this.ctx.currentTime+0.1;
+    const bass=[45,0,45,57,48,0,48,60,43,0,43,55,47,0,50,52];
+    const lead=[69,0,72,76,0,72,0,69,67,0,71,74,0,71,0,67];
+    const n2f=m=>440*Math.pow(2,(m-69)/12);
+    this._musTimer=setInterval(()=>{
+      if(!this.ctx) return;
+      try{
+        while(this._nextT < this.ctx.currentTime+0.35){
+          const s=this._step%16, fright=(typeof G!=="undefined"&&G&&G.fright>0)?1:0;
+          const b=bass[s]; if(b) this.tone(n2f(b+fright),0.13,"triangle",0.5,null,this._nextT,this.musicGain);
+          const l=lead[s]; if(l && (this._step%32)>=16) this.tone(n2f(l+fright*2),0.1,"square",0.16,null,this._nextT,this.musicGain);
+          this._nextT+=0.145; this._step++;
+        }
+      }catch(e){}
+    },110);
+  }
+  stopMusic(){ if(this._musTimer){ clearInterval(this._musTimer); this._musTimer=null; } }
+}
+/* ============================ MAZE ============================ */
+class Maze{
+  constructor(cols,rows){
+    this.cols=cols; this.rows=rows;
+    this.grid=new Uint8Array(cols*rows).fill(1);   // 0 floor, 1 wall, 2 ghost-house, 3 door
+    this.items=new Uint8Array(cols*rows);          // 0 none, 1 dot, 2 power pellet
+    this.slow=new Uint8Array(cols*rows);           // 1 = slow obstacle tile (level >= 4)
+    this.tunnelRow=-1; this.dotsLeft=0; this.floorCount=0;
+    this.pacSpawn={x:1,y:1}; this.spawnTiles=[]; this.corners=[];
+    this.house={cx:1,cy:1,door:{x:1,y:1},exit:{x:1,y:1}};
+  }
+  idx(c,r){ return r*this.cols+c; }
+  wrapC(c,r){ if(r===this.tunnelRow){ c%=this.cols; if(c<0)c+=this.cols; } return c; }
+  cell(c,r){ if(c<0||c>=this.cols||r<0||r>=this.rows) return 1; return this.grid[this.idx(c,r)]; }
+  walkable(c,r,ghost){
+    if(r<0||r>=this.rows) return false;
+    if(r===this.tunnelRow){ c%=this.cols; if(c<0)c+=this.cols; }
+    else if(c<0||c>=this.cols) return false;
+    const v=this.grid[this.idx(c,r)];
+    return v===0 || (ghost && (v===2||v===3));
+  }
+  eat(c,r){ const i=this.idx(c,r), t=this.items[i]; if(t){ this.items[i]=0; this.dotsLeft--; } return t; }
+  nearestFloor(c,r,ghost){
+    c=clamp(Math.round(c),0,this.cols-1); r=clamp(Math.round(r),0,this.rows-1);
+    if(this.walkable(c,r,ghost)) return {x:c,y:r};
+    for(let rad=1; rad<Math.max(this.cols,this.rows); rad++)
+      for(let dy=-rad; dy<=rad; dy++) for(let dx=-rad; dx<=rad; dx++){
+        if(Math.max(Math.abs(dx),Math.abs(dy))!==rad) continue;
+        const nc=c+dx, nr=r+dy;
+        if(this.walkable(nc,nr,ghost)) return {x:this.wrapC(nc,nr),y:nr};
+      }
+    return {x:this.pacSpawn.x,y:this.pacSpawn.y};
+  }
+  /* BFS distance field from a tile. -1 = unreachable. Used by ghost + pac AI. */
+  bfsField(sc,sr,ghost){
+    const n=this.cols*this.rows, dist=new Int16Array(n).fill(-1);
+    const start=this.nearestFloor(sc,sr,ghost);
+    const q=[this.idx(start.x,start.y)]; dist[q[0]]=0;
+    for(let h=0; h<q.length; h++){
+      const i=q[h], c=i%this.cols, r=(i/this.cols)|0, d=dist[i]+1;
+      for(let k=0;k<4;k++){
+        const nc=c+DIRS[k].x, nr=r+DIRS[k].y;
+        if(!this.walkable(nc,nr,ghost)) continue;
+        const ni=this.idx(this.wrapC(nc,nr),nr);
+        if(dist[ni]<0){ dist[ni]=d; q.push(ni); }
+      }
+    }
+    return dist;
+  }
+  /* Early-exit BFS toward nearest item; returns first step direction. */
+  bfsToItem(sc,sr,wantType,maxExpand){
+    const n=this.cols*this.rows, seen=new Uint8Array(n);
+    const q=[[sc,sr,-1,0]]; seen[this.idx(sc,sr)]=1;
+    let expanded=0; const cap=maxExpand||2000;
+    for(let h=0; h<q.length && expanded<cap; h++){
+      const [c,r,fd,dist]=q[h]; expanded++;
+      const here=this.items[this.idx(c,r)];
+      if(here && (!wantType || here===wantType) && fd>=0) return {dir:fd,dist};
+      for(let k=0;k<4;k++){
+        const nc=c+DIRS[k].x, nr=r+DIRS[k].y;
+        if(!this.walkable(nc,nr,false)) continue;
+        const wc=this.wrapC(nc,nr), ni=this.idx(wc,nr);
+        if(!seen[ni]){ seen[ni]=1; q.push([wc,nr,fd<0?k:fd,dist+1]); }
+      }
+    }
+    return null;
+  }
+  validate(){
+    let floors=0; for(let i=0;i<this.grid.length;i++) if(this.grid[i]===0) floors++;
+    const dist=this.bfsField(this.pacSpawn.x,this.pacSpawn.y,false);
+    let reached=0, itemsOk=true;
+    for(let i=0;i<this.grid.length;i++){
+      if(this.grid[i]===0){ if(dist[i]>=0) reached++; }
+      if(this.items[i]>0 && dist[i]<0) itemsOk=false;
+    }
+    const gf=this.bfsField(this.house.cx,this.house.cy,true);
+    const houseOk = gf[this.idx(this.house.exit.x,this.house.exit.y)]>=0;
+    const spawnOk = this.walkable(this.pacSpawn.x,this.pacSpawn.y,false);
+    return { ok: floors===reached && itemsOk && houseOk && spawnOk && floors>40, floors, reached };
+  }
+}
+/* ============================ MAZE GENERATOR (unlimited levels) ============================ */
+class MazeGenerator{
+  static generate(level,difficulty,seed){
+    for(let attempt=0; attempt<30; attempt++){
+      const m=MazeGenerator._try(level,difficulty,(seed+attempt*7919)>>>0);
+      if(m) return m;
+    }
+    return MazeGenerator._fallback(level,difficulty,seed); // guaranteed-open safety maze
+  }
+  static _try(level,difficulty,seed){
+    const rng=mulberry32(seed);
+    const n=21+2*Math.min(4,Math.floor((level-1)/10));
+    const m=new Maze(n,n), g=m.grid, I=(c,r)=>r*n+c;
+    /* 1) perfect maze via iterative DFS on odd cells */
+    const seen=new Uint8Array(n*n); g[I(1,1)]=0; seen[I(1,1)]=1;
+    const stack=[[1,1]];
+    while(stack.length){
+      const [c,r]=stack[stack.length-1], opts=[];
+      for(let k=0;k<4;k++){
+        const nc=c+DIRS[k].x*2, nr=r+DIRS[k].y*2;
+        if(nc>0&&nc<n-1&&nr>0&&nr<n-1&&!seen[I(nc,nr)]) opts.push([nc,nr,k]);
+      }
+      if(!opts.length){ stack.pop(); continue; }
+      const [nc,nr,k]=opts[(rng()*opts.length)|0];
+      g[I(c+DIRS[k].x,r+DIRS[k].y)]=0; g[I(nc,nr)]=0; seen[I(nc,nr)]=1; stack.push([nc,nr]);
+    }
+    /* 2) braid: open dead ends to create loops (fewer loops on hard) */
+    let braidP = difficulty==="easy"?0.85 : difficulty==="hard"?0.38 : 0.6;
+    braidP=Math.max(0.2,braidP-Math.min(0.15,level*0.004));
+    for(let r=1;r<n-1;r++) for(let c=1;c<n-1;c++){
+      if(g[I(c,r)]!==0) continue;
+      let open=0; for(let k=0;k<4;k++) if(g[I(c+DIRS[k].x,r+DIRS[k].y)]===0) open++;
+      if(open===1 && rng()<braidP){
+        const cand=[];
+        for(let k=0;k<4;k++){
+          const wc=c+DIRS[k].x, wr=r+DIRS[k].y, bc=c+DIRS[k].x*2, br=r+DIRS[k].y*2;
+          if(bc>0&&bc<n-1&&br>0&&br<n-1&&g[I(wc,wr)]===1&&g[I(bc,br)]===0) cand.push([wc,wr]);
+        }
+        if(cand.length){ const [wc,wr]=cand[(rng()*cand.length)|0]; g[I(wc,wr)]=0; }
+      }
+    }
+    /* 3) ghost house + exit corridor */
+    const hc=(n-1)>>1, hr=(n-1)>>1;
+    for(let c=hc-2;c<=hc+2;c++){ g[I(c,hr-1)]=1; g[I(c,hr+1)]=1; }
+    g[I(hc-2,hr)]=1; g[I(hc+2,hr)]=1;
+    g[I(hc-1,hr)]=2; g[I(hc,hr)]=2; g[I(hc+1,hr)]=2;
+    g[I(hc,hr-1)]=3;
+    m.house={cx:hc,cy:hr,door:{x:hc,y:hr-1},exit:{x:hc,y:hr-2}};
+    let rr=hr-2;
+    while(rr>=1 && g[I(hc,rr)]===1){ g[I(hc,rr)]=0; rr--; }
+    g[I(hc,hr-2)]=0;
+    if(rr<1) g[I(hc,1)]=0;
+    /* 4) wrap-around tunnel row */
+    const tr=Math.min(n-2,hr+3); m.tunnelRow=tr;
+    let c0=0; while(c0<n && g[I(c0,tr)]!==0){ g[I(c0,tr)]=0; c0++; }
+    let c1=n-1; while(c1>=0 && g[I(c1,tr)]!==0){ g[I(c1,tr)]=0; c1--; }
+    /* 5) repair any disconnected floor regions */
+    if(!MazeGenerator._repair(m)) return null;
+    /* 6) spawns, corners, spread spawn list */
+    m.pacSpawn=m.nearestFloor(hc,n-2,false);
+    m.corners=[m.nearestFloor(1,1,false),m.nearestFloor(n-2,1,false),m.nearestFloor(1,n-2,false),m.nearestFloor(n-2,n-2,false)];
+    { const dist=m.bfsField(m.pacSpawn.x,m.pacSpawn.y,false); const order=[];
+      for(let i=0;i<dist.length;i++) if(dist[i]>=0&&m.grid[i]===0) order.push(i);
+      order.sort((a,b)=>dist[a]-dist[b]); m.spawnTiles=order.slice(0,64).map(i=>({x:i%n,y:(i/n)|0})); }
+    /* 7) pellets on every reachable floor tile except spawn */
+    m.dotsLeft=0;
+    for(let r=0;r<n;r++) for(let c=0;c<n;c++){
+      const i=I(c,r);
+      if(g[i]===0 && !(c===m.pacSpawn.x&&r===m.pacSpawn.y)){ m.items[i]=1; m.dotsLeft++; }
+    }
+    const powerCount = difficulty==="easy"?6 : difficulty==="hard"?3 : 4;
+    const spots=[...m.corners];
+    if(powerCount>4){ spots.push(m.nearestFloor(1,hr,false), m.nearestFloor(n-2,hr,false)); }
+    const used=new Set();
+    for(let s=0;s<powerCount;s++){
+      let p=spots[s]||m.corners[s%4];
+      let tries=0;
+      while((used.has(I(p.x,p.y))||(p.x===m.pacSpawn.x&&p.y===m.pacSpawn.y)) && tries++<40){
+        p={x:1+((rng()*(n-2))|0), y:1+((rng()*(n-2))|0)}; p=m.nearestFloor(p.x,p.y,false);
+      }
+      if(p.x===m.pacSpawn.x&&p.y===m.pacSpawn.y) continue;
+      const i=I(p.x,p.y);
+      if(m.items[i]===1){ m.items[i]=2; used.add(i); }
+    }
+    /* 8) slow-tile obstacles from level 4 */
+    if(level>=4){
+      let count=Math.min(14,2+Math.floor(level/3));
+      count=Math.round(count*(difficulty==="hard"?1.3:difficulty==="easy"?0.7:1));
+      for(let s=0;s<count;s++){
+        const p=m.nearestFloor(1+((rng()*(n-2))|0),1+((rng()*(n-2))|0),false);
+        if(Math.abs(p.x-m.pacSpawn.x)+Math.abs(p.y-m.pacSpawn.y)>4) m.slow[I(p.x,p.y)]=1;
+      }
+    }
+    m.floorCount=0; for(let i=0;i<g.length;i++) if(g[i]===0) m.floorCount++;
+    const v=m.validate();
+    return v.ok? m : null;
+  }
+  static _repair(m){
+    const n=m.cols, g=m.grid;
+    for(let pass=0; pass<120; pass++){
+      const label=new Int16Array(n*n).fill(-1); let regions=0;
+      for(let i=0;i<n*n;i++){
+        if(g[i]!==0||label[i]>=0) continue;
+        const q=[i]; label[i]=regions;
+        for(let h=0;h<q.length;h++){
+          const c=q[h]%n, r=(q[h]/n)|0;
+          for(let k=0;k<4;k++){
+            const nc=c+DIRS[k].x, nr=r+DIRS[k].y;
+            if(!m.walkable(nc,nr,false)) continue;
+            const ni=m.idx(m.wrapC(nc,nr),nr);
+            if(g[ni]===0&&label[ni]<0){ label[ni]=regions; q.push(ni); }
+          }
+        }
+        regions++;
+      }
+      if(regions<=1) return true;
+      let opened=false;
+      for(let r=1;r<n-1&&!opened;r++) for(let c=1;c<n-1&&!opened;c++){
+        const i=m.idx(c,r); if(g[i]!==1) continue;
+        const near=new Set();
+        for(let k=0;k<4;k++){
+          const nc=c+DIRS[k].x, nr=r+DIRS[k].y;
+          if(m.walkable(nc,nr,false)){ const li=label[m.idx(m.wrapC(nc,nr),nr)]; if(li>=0) near.add(li); }
+        }
+        if(near.size>=2){ g[i]=0; opened=true; }
+      }
+      if(!opened) return false;
+    }
+    return false;
+  }
+  static _fallback(level,difficulty,seed){
+    const n=21, m=new Maze(n,n), g=m.grid, I=(c,r)=>r*n+c;
+    for(let r=1;r<n-1;r++) for(let c=1;c<n-1;c++) g[I(c,r)]=0;
+    for(let r=2;r<n-2;r+=2) for(let c=2;c<n-2;c+=2) g[I(c,r)]=1;
+    const hc=10,hr=10;
+    for(let c=hc-2;c<=hc+2;c++){ g[I(c,hr-1)]=1; g[I(c,hr+1)]=1; }
+    g[I(hc-2,hr)]=1; g[I(hc+2,hr)]=1; g[I(hc-1,hr)]=2; g[I(hc,hr)]=2; g[I(hc+1,hr)]=2; g[I(hc,hr-1)]=3;
+    m.house={cx:hc,cy:hr,door:{x:hc,y:hr-1},exit:{x:hc,y:hr-2}}; g[I(hc,hr-2)]=0;
+    m.tunnelRow=13; g[I(0,13)]=0; g[I(n-1,13)]=0;
+    m.pacSpawn={x:hc,y:n-2};
+    m.corners=[{x:1,y:1},{x:n-2,y:1},{x:1,y:n-2},{x:n-2,y:n-2}];
+    m.spawnTiles=[]; for(let r=n-2;r>=1;r--) for(let c=1;c<n-1;c++) if(g[I(c,r)]===0) m.spawnTiles.push({x:c,y:r});
+    m.spawnTiles=m.spawnTiles.slice(0,64);
+    m.dotsLeft=0;
+    for(let i=0;i<n*n;i++) if(g[i]===0){ m.items[i]=1; m.dotsLeft++; }
+    m.items[I(m.pacSpawn.x,m.pacSpawn.y)]=0; m.dotsLeft--;
+    for(const p of m.corners){ const i=I(p.x,p.y); if(m.items[i]===1) m.items[i]=2; }
+    m.floorCount=0; for(let i=0;i<g.length;i++) if(g[i]===0) m.floorCount++;
+    return m;
+  }
+}
+/* ============================ SHARED GRID MOVEMENT ============================ */
+function wrapTile(e,maze){
+  if(e.ty===maze.tunnelRow){ if(e.tx<0) e.tx=maze.cols-1; else if(e.tx>=maze.cols) e.tx=0; }
+}
+/* Delta-time tile movement. Turns resolve exactly at tile centers -> can never enter walls. */
+function stepEntity(e,dt,maze,isGhost,onCenter){
+  let remaining=e.speed*dt, guard=0;
+  while(remaining>1e-9 && guard++<10){
+    if(e.dir<0){
+      if(e.nextDir>=0 && maze.walkable(e.tx+DIRS[e.nextDir].x,e.ty+DIRS[e.nextDir].y,isGhost)){ e.dir=e.nextDir; e.nextDir=-1; }
+      else break;
+    }
+    const step=Math.min(remaining,1-e.progress);
+    e.progress+=step; remaining-=step;
+    if(e.progress>=1-1e-9){
+      e.tx+=DIRS[e.dir].x; e.ty+=DIRS[e.dir].y; wrapTile(e,maze); e.progress=0;
+      onCenter(e);
+    }
+  }
+}
+function reverseEntity(e,maze,isGhost){
+  if(e.dir<0) return;
+  if(e.progress>0){ e.tx+=DIRS[e.dir].x; e.ty+=DIRS[e.dir].y; wrapTile(e,maze); e.progress=1-e.progress; e.dir=opp(e.dir); e.nextDir=-1; }
+  else if(maze.walkable(e.tx+DIRS[opp(e.dir)].x,e.ty+DIRS[opp(e.dir)].y,isGhost)){ e.dir=opp(e.dir); e.nextDir=-1; }
+}
+function entityX(e){ return e.tx+0.5+(e.dir>=0?DIRS[e.dir].x*e.progress:0); }
+function entityY(e){ return e.ty+0.5+(e.dir>=0?DIRS[e.dir].y*e.progress:0); }
+/* ============================ GLOBAL SINGLETONS ============================ */
+var G = null;
+const Save = new SaveManager();
+const Themes = new ThemeManager();
+const AudioMan = new AudioManager();
+let UI = null, Input = null, Joy = null;
+/* ============================ PARTICLES ============================ */
+class ParticleSystem{
+  constructor(){ this.list=[]; this.texts=[]; this.quality=1; this.ambientT=0; }
+  get cap(){ return this.quality? 260 : 110; }
+  burst(x,y,color,n,spd){
+    n=this.quality? n : Math.ceil(n/2);
+    for(let i=0;i<n && this.list.length<this.cap;i++){
+      const a=Math.random()*Math.PI*2, v=(0.4+Math.random()*0.6)*(spd||3);
+      this.list.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:0.45+Math.random()*0.4,max:0.85,
+        sz:0.05+Math.random()*0.08,color,amb:false});
+    }
+  }
+  trail(x,y,color){ if(this.list.length<this.cap) this.list.push({x,y,vx:0,vy:0,life:0.25,max:0.25,sz:0.14,color,amb:false}); }
+  fly(x,y,tx,ty,color){ if(this.list.length<this.cap) this.list.push({x,y,tx,ty,t:0,dur:0.22,life:0.22,max:0.22,sz:0.09,color,fly:true,amb:false}); }
+  text(x,y,str,color){ this.texts.push({x,y,str,color,life:1}); if(this.texts.length>24) this.texts.shift(); }
+  ambient(theme,maze,dt){
+    if(theme.ambient==="none"||!maze) return;
+    this.ambientT-=dt; if(this.ambientT>0) return;
+    this.ambientT=this.quality?0.12:0.3;
+    let ambCount=0; for(const p of this.list) if(p.amb) ambCount++;
+    if(ambCount>=(this.quality?42:18)) return;
+    const w=maze.cols,h=maze.rows,r=Math.random;
+    if(theme.ambient==="embers") this.list.push({x:r()*w,y:h+0.5,vx:(r()-0.5)*0.4,vy:-(0.6+r()*1),life:3+r()*3,max:6,sz:0.05+r()*0.07,color:r()<0.5?"#ff7a1a":"#ffd23f",amb:true});
+    else if(theme.ambient==="snow") this.list.push({x:r()*w,y:-0.5,vx:(r()-0.5)*0.5,vy:0.5+r()*0.8,life:4+r()*4,max:8,sz:0.04+r()*0.06,color:"#dff4ff",amb:true});
+    else if(theme.ambient==="stars") this.list.push({x:r()*w,y:r()*h,vx:0,vy:0,life:3+r()*5,max:8,sz:0.03+r()*0.05,color:r()<0.5?"#ffffff":"#ff9bf0",amb:true,tw:r()*6});
+    else if(theme.ambient==="sparks") this.list.push({x:r()*w,y:r()*h,vx:(r()-0.5)*1.4,vy:(r()-0.5)*1.4,life:0.8+r()*1.2,max:2,sz:0.04+r()*0.04,color:r()<0.5?"#00e5ff":"#b44bff",amb:true});
+  }
+  update(dt){
+    for(let i=this.list.length-1;i>=0;i--){
+      const p=this.list[i]; p.life-=dt;
+      if(p.life<=0){ this.list.splice(i,1); continue; }
+      if(p.fly){ p.t+=dt; const k=Math.min(1,p.t/p.dur); p.x=p.x+(p.tx-p.x)*k*0.5; p.y=p.y+(p.ty-p.y)*k*0.5; }
+      else { p.x+=p.vx*dt; p.y+=p.vy*dt; }
+    }
+    for(let i=this.texts.length-1;i>=0;i--){ const t=this.texts[i]; t.life-=dt; t.y-=dt*0.8; if(t.life<=0) this.texts.splice(i,1); }
+  }
+  draw(ctx,g){
+    const ts=g.ts,ox=g.ox,oy=g.oy;
+    for(const p of this.list){
+      const a=clamp(p.life/p.max,0,1);
+      ctx.globalAlpha=p.amb? a*0.7 : a;
+      ctx.fillStyle=p.color;
+      ctx.beginPath(); ctx.arc(ox+p.x*ts,oy+p.y*ts,Math.max(0.5,p.sz*ts*(p.amb?1:a)),0,6.2832); ctx.fill();
+    }
+    ctx.globalAlpha=1;
+    ctx.font="bold "+Math.max(10,ts*0.42)+"px 'Segoe UI',sans-serif"; ctx.textAlign="center";
+    for(const t of this.texts){
+      ctx.globalAlpha=clamp(t.life,0,1); ctx.fillStyle=t.color;
+      ctx.fillText(t.str,ox+t.x*ts,oy+t.y*ts);
+    }
+    ctx.globalAlpha=1;
+  }
+}
+const Particles = new ParticleSystem();
+/* ============================ PAC-MAN ============================ */
+class Pacman{
+  constructor(char,run,tile){
+    this.char=char; this.run=run;
+    this.tx=tile.x; this.ty=tile.y; this.dir=-1; this.nextDir=-1; this.progress=0; this.speed=PAC_BASE_SPEED;
+    this.state="alive"; this.deathT=0; this.invuln=2; this.mouth=Math.random()*6; this.lastDir=3;
+    this.ai=false; this.playerIndex=0; this.aiKick=0; this.trailT=0; this.magnetT=0;
+  }
+  get id(){ return this.char.id; }
+  get name(){ return this.char.name; }
+  setDesired(d,maze){
+    if(this.state!=="alive") return;
+    if(this.dir>=0 && d===opp(this.dir)){ reverseEntity(this,maze,false); if(this.dir>=0)this.lastDir=this.dir; return; }
+    this.nextDir=d;
+    if(this.dir<0 && maze.walkable(this.tx+DIRS[d].x,this.ty+DIRS[d].y,false)){ this.dir=d; this.nextDir=-1; this.lastDir=d; }
+  }
+  update(dt,game){
+    const m=game.maze;
+    if(this.state==="dying"){ this.deathT-=dt; if(this.deathT<=0) game.finishDeath(this); return; }
+    if(this.state!=="alive") return;
+    this.invuln=Math.max(0,this.invuln-dt);
+    const fx=this.run.effects;
+    for(const k in fx) fx[k]=Math.max(0,fx[k]-dt);
+    if(this.run.comboT>0){ this.run.comboT-=dt; if(this.run.comboT<=0) this.run.combo=0; }
+    let sp=PAC_BASE_SPEED;
+    if(fx.speed>0) sp*=1.45;
+    if(m.slow[m.idx(this.tx,this.ty)]) sp*=0.62;
+    this.speed=sp;
+    if(this.ai && this.dir<0){ this.aiKick-=dt; if(this.aiKick<=0){ this.aiKick=0.2; const d=PacmanAI.decide(this,game); if(d>=0) this.setDesired(d,m); } }
+    stepEntity(this,dt,m,false,e=>this.onCenter(e,game));
+    if(this.dir>=0) this.lastDir=this.dir;
+    this.mouth+=dt*(this.dir>=0?10:3);
+    if(fx.speed>0){ this.trailT-=dt; if(this.trailT<=0){ this.trailT=0.05; Particles.trail(entityX(this),entityY(this),this.char.color); } }
+    this.char.stats.playTime+=dt;
+  }
+  onCenter(e,game){
+    const m=game.maze, t=m.eat(e.tx,e.ty);
+    if(t===1) game.eatDot(this,false);
+    else if(t===2) game.eatPower(this);
+    if(this.ai){
+      const d=PacmanAI.decide(this,game);
+      if(d>=0 && m.walkable(e.tx+DIRS[d].x,e.ty+DIRS[d].y,false)){ e.dir=d; e.nextDir=-1; } else e.dir=-1;
+      return;
+    }
+    if(e.nextDir>=0 && m.walkable(e.tx+DIRS[e.nextDir].x,e.ty+DIRS[e.nextDir].y,false)){ e.dir=e.nextDir; e.nextDir=-1; }
+    else if(e.dir>=0 && !m.walkable(e.tx+DIRS[e.dir].x,e.ty+DIRS[e.dir].y,false)) e.dir=-1;
+  }
+  draw(ctx,g){
+    const ts=g.ts, x=g.ox+entityX(this)*ts, y=g.oy+entityY(this)*ts;
+    const r=ts*0.42*(this.char.size/100);
+    if(this.state==="ko") return;
+    if(this.state==="dying"){
+      const k=1-clamp(this.deathT/1.15,0,1);
+      ctx.save(); ctx.translate(x,y); ctx.rotate(-Math.PI/2);
+      ctx.fillStyle=this.char.color; ctx.globalAlpha=1-k*0.6;
+      const open=Math.PI*k;
+      ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0,0,r*(1-k*0.5),open,6.2832-open); ctx.closePath(); ctx.fill();
+      ctx.restore(); ctx.globalAlpha=1; return;
+    }
+    if(this.invuln>0 && Math.floor(g.time*8)%2===0) ctx.globalAlpha=0.35;
+    const ang=DIR_ANGLE[this.lastDir];
+    const open=0.28*Math.abs(Math.sin(this.mouth))+0.04;
+    ctx.save(); ctx.translate(x,y); ctx.rotate(ang);
+    ctx.fillStyle=this.char.color;
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0,0,r,open*Math.PI,6.2832-open*Math.PI); ctx.closePath(); ctx.fill();
+    ctx.fillStyle="rgba(0,0,0,.75)";
+    ctx.beginPath(); ctx.arc(r*0.15,-r*0.55,r*0.14,0,6.2832); ctx.fill();
+    ctx.restore();
+    if(this.run.effects.shield>0){
+      ctx.strokeStyle="#57e6ff"; ctx.lineWidth=Math.max(1.5,ts*0.06); ctx.globalAlpha=0.85;
+      ctx.beginPath(); ctx.arc(x,y,r*1.35,0,6.2832); ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+    if(g.pacMan.deployed.length>1){
+      ctx.font="bold "+Math.max(8,ts*0.3)+"px 'Segoe UI',sans-serif"; ctx.textAlign="center";
+      ctx.fillStyle=this===g.pacMan.active? "#ffffff":"rgba(255,255,255,.45)";
+      ctx.fillText(this.name,x,y-r*1.6);
+      if(this===g.pacMan.active){ ctx.fillStyle=this.char.color; ctx.beginPath(); ctx.arc(x,y-r*2.1,ts*0.07,0,6.2832); ctx.fill(); }
+    }
+  }
+}
+/* ============================ PAC-MAN AI (local, heuristic + BFS) ============================ */
+class PacmanAI{
+  static decide(p,game){
+    const m=game.maze, opts=[];
+    for(let k=0;k<4;k++) if(m.walkable(p.tx+DIRS[k].x,p.ty+DIRS[k].y,false)) opts.push(k);
+    if(!opts.length) return -1;
+    const ghosts=game.ghosts.filter(g=>g.state==="normal");
+    const danger=game.fright<=0 && game.freeze<=0;
+    let nearest=null, nd=1e9;
+    for(const g of ghosts){ const d=Math.abs(g.tx-p.tx)+Math.abs(g.ty-p.ty); if(d<nd){nd=d;nearest=g;} }
+    if(danger && nearest && nd<5.5){
+      let best=opts[0], bs=-1e9;
+      for(const k of opts){
+        const nx=p.tx+DIRS[k].x, ny=p.ty+DIRS[k].y;
+        let minD=1e9;
+        for(const g of ghosts){ const d=Math.abs(g.tx-nx)+Math.abs(g.ty-ny); if(d<minD) minD=d; }
+        let sc=minD+(m.items[m.idx(m.wrapC(nx,ny),ny)]?0.4:0)+Math.random()*0.3;
+        if(p.dir>=0 && k===opp(p.dir)) sc-=0.3;
+        if(sc>bs){ bs=sc; best=k; }
+      }
+      return best;
+    }
+    if(game.fright>0){
+      let fg=null, fd=1e9;
+      for(const g of ghosts){ const d=Math.abs(g.tx-p.tx)+Math.abs(g.ty-p.ty); if(d<fd){fd=d;fg=g;} }
+      if(fg && fd<6){
+        const field=game.fieldFor(fg.tx,fg.ty,false);
+        let best=-1, bs=1e9;
+        for(const k of opts){
+          const ni=m.idx(m.wrapC(p.tx+DIRS[k].x,p.ty+DIRS[k].y),p.ty+DIRS[k].y);
+          const v=field[ni]; if(v>=0 && v<bs){ bs=v; best=k; }
+        }
+        if(best>=0) return best;
+      }
+    }
+    let res=null;
+    if(nearest && nd<8) res=m.bfsToItem(p.tx,p.ty,2,140);
+    if(!res) res=m.bfsToItem(p.tx,p.ty,0,2000);
+    if(res && opts.includes(res.dir)) return res.dir;
+    const fwd=opts.filter(k=>p.dir<0||k!==opp(p.dir));
+    const pool=fwd.length?fwd:opts;
+    return pool[(Math.random()*pool.length)|0];
+  }
+}
+/* ============================ PAC-MAN MANAGER (unlimited characters) ============================ */
+class PacmanManager{
+  constructor(game){ this.g=game; this.runs=new Map(); this.deployed=[]; this.active=null; }
+  runFor(id){
+    if(!this.runs.has(id)) this.runs.set(id,{score:0,lives:3,effects:{speed:0,shield:0,double:0,magnet:0},combo:0,comboT:0});
+    return this.runs.get(id);
+  }
+  resetRuns(){ this.runs.clear(); }
+  singleSlot(){ const m=this.g.settings.mode; return m==="classic"||m==="survival"; }
+  assistAI(){ const s=this.g.settings; return s.mode==="ai"||s.mode==="team"||(s.mode==="unlimited"&&s.idleAI); }
+  deploy(){
+    const g=this.g, s=g.settings, roster=Save.data.roster;
+    this.deployed=[]; this.active=null;
+    let count=this.singleSlot()?1 : s.mode==="coop"? Math.min(4,roster.length) : Math.min(DEPLOY_CAP,roster.length);
+    let ai=roster.findIndex(c=>c.id===Save.data.activeId); if(ai<0) ai=0;
+    const order=[...roster]; const ac=order.splice(ai,1)[0]; order.unshift(ac);
+    if(!this.singleSlot() && roster.length>count && count===DEPLOY_CAP)
+      UI.toast("Device limit: "+DEPLOY_CAP+" pac-men on board at once. All "+roster.length+" stay in your roster.","warn");
+    order.slice(0,count).forEach((char,i)=>{
+      const tile=g.maze.spawnTiles[Math.min(i*2,g.maze.spawnTiles.length-1)]||g.maze.pacSpawn;
+      this.deployed.push(new Pacman(char,this.runFor(char.id),tile));
+    });
+    this.active=this.deployed[0]||null;
+    this.roles();
+  }
+  roles(){
+    const assist=this.assistAI(), coop=this.g.settings.mode==="coop";
+    this.deployed.forEach((p,i)=>{ p.ai=assist && p!==this.active; p.playerIndex=coop? i:0; });
+  }
+  switchTo(id){
+    const g=this.g, roster=Save.data.roster, char=roster.find(c=>c.id===id);
+    if(!char) return;
+    const cur=this.active;
+    if(cur && cur.id===id) return;
+    if(cur && cur.state==="dying") return;
+    const existing=this.deployed.find(p=>p.id===id);
+    if(existing){
+      if(existing.state==="ko"){ UI.toast(char.name+" is KO'd this run.","warn"); return; }
+      this.active=existing;
+    }else{
+      const tile=cur? {x:cur.tx,y:cur.ty} : g.maze.pacSpawn;
+      const p=new Pacman(char,this.runFor(id),tile);
+      if(cur){
+        p.dir=cur.dir; p.progress=cur.progress; p.nextDir=cur.nextDir; p.lastDir=cur.lastDir;
+        if(p.dir>=0 && !g.maze.walkable(p.tx+DIRS[p.dir].x,p.ty+DIRS[p.dir].y,false)){ p.dir=-1; p.progress=0; }
+        this.deployed[this.deployed.indexOf(cur)]=p;
+      }else this.deployed.push(p);
+      p.invuln=Math.max(p.invuln,1.2);
+      this.active=p;
+    }
+    Save.data.activeId=id; this.roles(); AudioMan.sfx("switch"); Save.persist();
+  }
+  cycleActive(){
+    const roster=Save.data.roster;
+    let i=roster.findIndex(c=>c.id===(this.active?this.active.id:Save.data.activeId));
+    for(let s=1;s<=roster.length;s++){
+      const c=roster[(i+s+roster.length)%roster.length];
+      const ex=this.deployed.find(p=>p.id===c.id);
+      if(ex && ex.state==="ko") continue;
+      this.switchTo(c.id); return;
+    }
+  }
+  selectIndex(i){ const c=Save.data.roster[i]; if(c) this.switchTo(c.id); }
+  anyAlive(){ return this.deployed.some(p=>p.state==="alive"); }
+  autoSwitchAlive(){ const p=this.deployed.find(p=>p.state==="alive"); if(p){ this.active=p; Save.data.activeId=p.id; this.roles(); } }
+  addCharacter(){
+    const roster=Save.data.roster, c=defaultChar(roster.length+1);
+    let n=roster.length+1; while(roster.some(x=>x.name===c.name)){ n++; c.name="Pac-"+n; }
+    roster.push(c); Save.data.stats.created++; Save.persist(); Achv.check(true);
+    return c;
+  }
+  removeCharacter(id){
+    const roster=Save.data.roster;
+    if(roster.length<=1){ UI.toast("You need at least one pac-man character.","warn"); return false; }
+    const i=roster.findIndex(c=>c.id===id); if(i<0) return false;
+    roster.splice(i,1); this.runs.delete(id);
+    const di=this.deployed.findIndex(p=>p.id===id);
+    if(di>=0){ this.deployed.splice(di,1); if(this.active&&this.active.id===id) this.active=null; }
+    if(!this.active) this.active=this.deployed.find(p=>p.state==="alive")||this.deployed[0]||null;
+    if(Save.data.activeId===id) Save.data.activeId=this.active? this.active.id : roster[0].id;
+    if(G && G.state!=="menu" && !this.deployed.length) this.deploy();
+    this.roles(); Save.persist(); return true;
+  }
+  resetPositions(revive){
+    const g=this.g;
+    this.deployed.forEach((p,i)=>{
+      if(revive && p.state==="ko"){ p.run.lives=Math.max(p.run.lives,1); p.state="alive"; }
+      if(p.state!=="alive") return;
+      const t=g.maze.spawnTiles[Math.min(i*2,g.maze.spawnTiles.length-1)]||g.maze.pacSpawn;
+      p.tx=t.x; p.ty=t.y; p.dir=-1; p.nextDir=-1; p.progress=0; p.invuln=2; p.deathT=0;
+      for(const k in p.run.effects) p.run.effects[k]=0;
+    });
+    this.roles();
+  }
+}
+/* ============================ GHOSTS ============================ */
+const GHOST_DEFS={
+  red:{color:"#ff3b30",name:"Red Ghost",mult:1.07},
+  pink:{color:"#ff7bd5",name:"Pink Ghost",mult:1.0},
+  blue:{color:"#35c7ff",name:"Blue Ghost",mult:0.98},
+  orange:{color:"#ffb347",name:"Orange Ghost",mult:0.95}
+};
+const GHOST_ORDER=["red","pink","blue","orange"];
+class Ghost{
+  constructor(personality,index,maze){
+    this.personality=personality; this.def=GHOST_DEFS[personality]; this.color=this.def.color; this.index=index;
+    const spots=[{x:maze.house.cx-1,y:maze.house.cy},{x:maze.house.cx,y:maze.house.cy},{x:maze.house.cx+1,y:maze.house.cy}];
+    const s=spots[index%3];
+    this.tx=s.x; this.ty=s.y; this.dir=-1; this.nextDir=-1; this.progress=0; this.speed=0;
+    this.state="house"; this.releaseT=0.4+index*1.1; this.respawnT=0; this.stunT=0;
+    this.corner=maze.corners[index%4]; this.patrol=index%4; this.bob=Math.random()*6;
+  }
+  update(dt,game){
+    const m=game.maze;
+    this.bob+=dt*6;
+    if(this.state==="house"){ this.releaseT-=dt; if(this.releaseT<=0){ this.state="leaving"; this.dir=-1; } return; }
+    if(this.state==="respawn"){ this.respawnT-=dt; if(this.respawnT<=0){ this.state="leaving"; this.dir=-1; } return; }
+    if(this.stunT>0){ this.stunT-=dt; return; }
+    if(game.freeze>0 && this.state!=="eaten") return;
+    if(game.deathPause>0) return;
+    const diff=game.diff;
+    let base=diff==="easy"?0.72 : diff==="hard"?0.92 : 0.82;
+    base+=Math.min(0.14,game.level*0.008)+(game.settings.mode==="survival"? Math.min(0.1,game.survivalT*0.0009):0);
+    let sp=PAC_BASE_SPEED*clamp(base,0.5,1.02)*this.def.mult;
+    if(this.state==="eaten") sp=PAC_BASE_SPEED*2.3;
+    else if(this.state==="normal" && game.fright>0) sp*=0.55;
+    if(game.slowGhostsT>0) sp*=0.65;
+    if(this.state==="normal" && this.ty===m.tunnelRow && (this.tx<3||this.tx>m.cols-4)) sp*=0.6;
+    this.speed=sp;
+    if(this.dir<0){ const d=GhostAI.decide(this,game); if(d<0) return; this.dir=d; }
+    stepEntity(this,dt,m,true,e=>this.onCenter(e,game));
+  }
+  onCenter(e,game){
+    const m=game.maze;
+    if(this.state==="eaten" && e.tx===m.house.cx && e.ty===m.house.cy){ this.state="respawn"; this.respawnT=1.2; e.dir=-1; return; }
+    if(this.state==="leaving" && e.tx===m.house.exit.x && e.ty===m.house.exit.y) this.state="normal";
+    e.dir=GhostAI.decide(this,game);
+  }
+  draw(ctx,g){
+    const ts=g.ts, x=g.ox+entityX(this)*ts;
+    let y=g.oy+entityY(this)*ts;
+    if(this.state==="house"||this.state==="respawn") y+=Math.sin(this.bob)*ts*0.08;
+    const r=ts*0.42, t=g.time;
+    const fright=g.fright>0 && this.state==="normal";
+    const flash=fright && g.fright<2 && Math.floor(t*6)%2===0;
+    const frozen=g.freeze>0 && this.state!=="eaten";
+    const th=Themes.current;
+    if(this.state!=="eaten"){
+      ctx.fillStyle= frozen? "#a8d8f0" : fright? (flash?th.flash:th.fright) : this.color;
+      ctx.beginPath();
+      ctx.arc(x,y-r*0.1,r,Math.PI,0);
+      const bottom=y+r*0.9, w=(r*2)/3, ph=Math.sin(this.bob*1.6)*r*0.12;
+      ctx.lineTo(x+r,bottom);
+      for(let i=0;i<3;i++){
+        const x1=x+r-w*(i+0.5), x2=x+r-w*(i+1);
+        ctx.quadraticCurveTo(x1,bottom-r*0.28-ph,x2,bottom);
+      }
+      ctx.closePath(); ctx.fill();
+    }
+    if(fright && !frozen){
+      ctx.fillStyle=flash? "#d33":"#fff";
+      ctx.beginPath(); ctx.arc(x-r*0.35,y-r*0.25,r*0.13,0,6.2832); ctx.arc(x+r*0.35,y-r*0.25,r*0.13,0,6.2832); ctx.fill();
+      ctx.strokeStyle=flash? "#d33":"#fff"; ctx.lineWidth=Math.max(1,r*0.12);
+      ctx.beginPath();
+      for(let i=0;i<=4;i++){ const zx=x-r*0.55+i*r*0.275, zy=y+r*0.3+(i%2? -r*0.12:r*0.12); if(i===0)ctx.moveTo(zx,zy); else ctx.lineTo(zx,zy); }
+      ctx.stroke();
+    }else{
+      const d=this.dir>=0?DIRS[this.dir]:{x:0,y:0};
+      for(const s of [-1,1]){
+        const ex=x+s*r*0.35, ey=y-r*0.25;
+        ctx.fillStyle="#fff"; ctx.beginPath(); ctx.ellipse(ex,ey,r*0.26,r*0.32,0,0,6.2832); ctx.fill();
+        ctx.fillStyle="#1b2a6b"; ctx.beginPath(); ctx.arc(ex+d.x*r*0.13,ey+d.y*r*0.13,r*0.14,0,6.2832); ctx.fill();
+      }
+    }
+    if(frozen){
+      ctx.strokeStyle="rgba(255,255,255,.85)"; ctx.lineWidth=Math.max(1,r*0.08);
+      ctx.beginPath();
+      for(let i=0;i<3;i++){ const a=i*Math.PI/3; ctx.moveTo(x-Math.cos(a)*r*0.5,y-r*0.1-Math.sin(a)*r*0.5); ctx.lineTo(x+Math.cos(a)*r*0.5,y-r*0.1+Math.sin(a)*r*0.5); }
+      ctx.stroke();
+    }
+  }
+}
+/* ============================ GHOST AI (BFS gradient + personalities) ============================ */
+class GhostAI{
+  static decide(g,game){
+    const m=game.maze, all=[];
+    const gg=(g.state==="eaten"||g.state==="leaving"); // only eaten/leaving ghosts may enter the house
+    for(let k=0;k<4;k++) if(m.walkable(g.tx+DIRS[k].x,g.ty+DIRS[k].y,gg)) all.push(k);
+    if(!all.length) return -1;
+    let opts=all.filter(k=>g.dir<0||k!==opp(g.dir));
+    if(!opts.length) opts=all;
+    const pick=field=>{
+      let best=opts[0], bv=1e9;
+      for(const k of opts){
+        const ni=m.idx(m.wrapC(g.tx+DIRS[k].x,g.ty+DIRS[k].y),g.ty+DIRS[k].y);
+        const v=field[ni], vv=v<0?1e8:v;
+        if(vv<bv){ bv=vv; best=k; }
+      }
+      return best;
+    };
+    const rand=()=>opts[(Math.random()*opts.length)|0];
+    if(g.state==="eaten") return pick(game.fieldFor(m.house.cx,m.house.cy,true));
+    if(g.state==="leaving") return pick(game.fieldFor(m.house.exit.x,m.house.exit.y,true));
+    if(game.fright>0){
+      if(Math.random()<0.65){
+        const pac=game.nearestPac(g);
+        if(pac){
+          let best=opts[0], bv=-1e9;
+          for(const k of opts){
+            const d=Math.abs(g.tx+DIRS[k].x-pac.tx)+Math.abs(g.ty+DIRS[k].y-pac.ty);
+            if(d>bv){ bv=d; best=k; }
+          }
+          return best;
+        }
+      }
+      return rand();
+    }
+    const intel=clamp((game.diff==="easy"?0.5:game.diff==="hard"?0.88:0.7)+game.level*0.008,0,0.97);
+    if(Math.random()>(intel+(1-intel)*0.3)) return rand();
+    if(game.ghostMode==="scatter") return pick(game.fieldFor(g.corner.x,g.corner.y,false));
+    const pac=game.nearestPac(g);
+    if(!pac) return pick(game.fieldFor(g.corner.x,g.corner.y,false));
+    switch(g.personality){
+      case "red": return pick(game.fieldFor(pac.tx,pac.ty,false));
+      case "pink":{
+        const t=m.nearestFloor(pac.tx+DIRS[pac.lastDir].x*4,pac.ty+DIRS[pac.lastDir].y*4,false);
+        return pick(game.fieldFor(t.x,t.y,false));
+      }
+      case "blue":{
+        if(Math.random()<0.35) return rand();
+        const perp=DIRS[(pac.lastDir+1)%4];
+        const t=m.nearestFloor(pac.tx+perp.x*3,pac.ty+perp.y*3,false);
+        return pick(game.fieldFor(t.x,t.y,false));
+      }
+      case "orange":{
+        const d=Math.abs(pac.tx-g.tx)+Math.abs(pac.ty-g.ty);
+        if(d<8) return pick(game.fieldFor(pac.tx,pac.ty,false));
+        const wp=m.corners[g.patrol%4];
+        if(Math.abs(g.tx-wp.x)+Math.abs(g.ty-wp.y)<=1) g.patrol=(g.patrol+1)%4;
+        const w=m.corners[g.patrol%4];
+        return pick(game.fieldFor(w.x,w.y,false));
+      }
+    }
+    return rand();
+  }
+}
+/* ============================ SCORING ============================ */
+class ScoreManager{
+  constructor(game){ this.g=game; }
+  total(){ let t=0; for(const r of this.g.pacMan.runs.values()) t+=r.score; return t; }
+  add(pac,pts,label,color){
+    const r=pac.run; let v=pts;
+    if(r.effects.double>0) v*=2;
+    v=Math.round(v);
+    r.score+=v; this.g.levelScore+=v; Save.data.stats.totalScore+=v;
+    if(r.score>pac.char.stats.bestScore) pac.char.stats.bestScore=r.score;
+    const tot=this.total(); if(tot>Save.data.high) Save.data.high=tot;
+    if(label) Particles.text(entityX(pac),entityY(pac)-0.7,label,color||"#fff");
+    return v;
+  }
+  dot(pac){
+    const r=pac.run; r.combo++; r.comboT=2;
+    const mult=1+Math.min(4,Math.floor(r.combo/10));
+    const base=this.g.dotRushT>0?20:10;
+    this.add(pac,base*mult,null);
+    if(r.combo%10===0 && mult>1) Particles.text(entityX(pac),entityY(pac)-0.9,"COMBO x"+mult,"#ffd23f");
+  }
+  ghost(pac){
+    const chain=Math.min(3,this.g.ghostChain); this.g.ghostChain++;
+    const pts=200*Math.pow(2,chain);
+    this.add(pac,pts,"+"+pts,"#7df9ff");
+  }
+}
+/* ============================ ACHIEVEMENTS ============================ */
+const ACHIEVEMENTS=[
+  {id:"first_level",ico:"\u{1F3C1}",name:"First Level Completed",desc:"Complete your first maze.",test:s=>s.levelsCompleted>=1},
+  {id:"pellets_100",ico:"\u{1F7E1}",name:"100 Pellets Collected",desc:"Eat 100 dots or power pellets.",test:s=>s.dots>=100},
+  {id:"ghosts_10",ico:"\u{1F47B}",name:"10 Ghosts Eaten",desc:"Eat 10 frightened ghosts.",test:s=>s.ghosts>=10},
+  {id:"levels_10",ico:"\u{1F5FA}",name:"10 Levels Completed",desc:"Clear 10 mazes.",test:s=>s.levelsCompleted>=10},
+  {id:"levels_50",ico:"\u{1F3D4}",name:"50 Levels Completed",desc:"Clear 50 mazes.",test:s=>s.levelsCompleted>=50},
+  {id:"levels_100",ico:"\u{1F30C}",name:"100 Levels Completed",desc:"Clear 100 mazes. Legendary.",test:s=>s.levelsCompleted>=100},
+  {id:"survival_master",ico:"\u{23F1}",name:"Survival Master",desc:"Survive 180 seconds in Survival mode.",test:s=>s.bestSurvival>=180},
+  {id:"powerup_expert",ico:"\u{26A1}",name:"Power-Up Expert",desc:"Collect 25 power-ups.",test:s=>s.powerups>=25},
+  {id:"creator_10",ico:"\u{267E}",name:"Unlimited Player Creator",desc:"Create 10 pac-man characters.",test:s=>s.created>=10},
+  {id:"high_champion",ico:"\u{1F3C6}",name:"High Score Champion",desc:"Reach a total score of 25,000.",test:s=>Save.data.high>=25000}
+];
+class AchievementManager{
+  constructor(){ this.t=0; }
+  tick(dt){ this.t-=dt; if(this.t<=0){ this.t=1; this.check(false); } }
+  check(force){
+    const s=Save.data.stats;
+    for(const a of ACHIEVEMENTS){
+      if(Save.data.achievements.includes(a.id)) continue;
+      let ok=false; try{ ok=a.test(s); }catch(e){}
+      if(ok){
+        Save.data.achievements.push(a.id);
+        if(HAS_DOM && UI){ UI.toast(a.ico+" Achievement unlocked: "+a.name,"ok"); AudioMan.sfx("achieve"); }
+        Save.persist();
+      }
+    }
+  }
+}
+const Achv = new AchievementManager();
+/* ============================ COLLISIONS ============================ */
+class CollisionSystem{
+  static update(game){
+    const m=game.maze;
+    for(const pac of game.pacMan.deployed){
+      if(pac.state!=="alive") continue;
+      const px=entityX(pac), py=entityY(pac);
+      for(const g of game.ghosts){
+        if(g.state!=="normal") continue;
+        if(game.freeze>0) continue;
+        const dx=px-entityX(g), dy=py-entityY(g);
+        if(dx*dx+dy*dy>=0.25) continue;
+        if(game.fright>0){
+          g.state="eaten"; g.dir=-1;
+          game.score.ghost(pac);
+          Save.data.stats.ghosts++; pac.char.stats.ghosts++;
+          AudioMan.sfx("ghost");
+          Particles.burst(entityX(g),entityY(g),"#7df9ff",16,4);
+          Achv.check();
+        }else if(pac.run.effects.shield>0){
+          pac.run.effects.shield=0; pac.invuln=0.8;
+          g.stunT=1; reverseEntity(g,m,true);
+          AudioMan.sfx("shieldbreak");
+          Particles.burst(px,py,"#57e6ff",14,3.5);
+          Particles.text(px,py-0.7,"SHIELD!","#57e6ff");
+        }else if(pac.invuln<=0){
+          game.killPac(pac);
+          break;
+        }
+      }
+    }
+  }
+}
+/* ============================ POWER-UPS ============================ */
+const POWER_TYPES=[
+  {type:"speed",w:14,color:"#ffd23f",label:"SPEED!"},
+  {type:"shield",w:14,color:"#57e6ff",label:"SHIELD!"},
+  {type:"freeze",w:10,color:"#a8e8ff",label:"FREEZE!"},
+  {type:"double",w:12,color:"#ff7bd5",label:"x2 SCORE!"},
+  {type:"life",w:7,color:"#ff5b6a",label:"+1 LIFE"},
+  {type:"fruit",w:28,color:"#ff4d4d",label:"FRUIT"},
+  {type:"magnet",w:15,color:"#ff6a3d",label:"MAGNET!"}
+];
+class PowerUpManager{
+  constructor(game){ this.g=game; this.items=[]; this.spawnT=4; this.eventT=24; }
+  reset(){ this.items=[]; this.spawnT=4; this.eventT=20+Math.random()*12; }
+  colorOf(type){ const d=POWER_TYPES.find(p=>p.type===type); return d?d.color:"#fff"; }
+  pickType(){
+    let sum=0; for(const p of POWER_TYPES) sum+=p.w;
+    let r=Math.random()*sum;
+    for(const p of POWER_TYPES){ r-=p.w; if(r<=0) return p.type; }
+    return "fruit";
+  }
+  spawn(type){
+    const m=this.g.maze;
+    type=type||this.pickType();
+    for(let t=0;t<25;t++){
+      const x=1+((Math.random()*(m.cols-2))|0), y=1+((Math.random()*(m.rows-2))|0);
+      const p=m.nearestFloor(x,y,false);
+      if(Math.abs(p.x-m.pacSpawn.x)+Math.abs(p.y-m.pacSpawn.y)<2) continue;
+      if(this.items.some(i=>i.x===p.x&&i.y===p.y)) continue;
+      this.items.push({type,x:p.x,y:p.y,ttl:11,phase:Math.random()*6});
+      return true;
+    }
+    return false;
+  }
+  update(dt){
+    const g=this.g, diff=g.diff;
+    for(let i=this.items.length-1;i>=0;i--){ const it=this.items[i]; it.ttl-=dt; it.phase+=dt*3; if(it.ttl<=0) this.items.splice(i,1); }
+    this.spawnT-=dt;
+    const maxItems=diff==="easy"?4:diff==="hard"?2:3;
+    if(this.spawnT<=0){
+      this.spawnT=(diff==="easy"?6:diff==="hard"?12:8.5)*(0.7+Math.random()*0.6);
+      if(this.items.length<maxItems) this.spawn();
+    }
+    for(const pac of g.pacMan.deployed){
+      if(pac.state!=="alive") continue;
+      const px=entityX(pac), py=entityY(pac);
+      for(let i=this.items.length-1;i>=0;i--){
+        const it=this.items[i], dx=px-it.x-0.5, dy=py-it.y-0.5;
+        if(dx*dx+dy*dy<0.25){ this.items.splice(i,1); this.apply(pac,it); }
+      }
+      if(pac.run.effects.magnet>0){
+        pac.magnetT-=dt;
+        if(pac.magnetT<=0){
+          pac.magnetT=0.12;
+          const m=g.maze; let got=0;
+          for(let idx=0;idx<m.items.length && got<6;idx++){
+            if(!m.items[idx]) continue;
+            const ix=idx%m.cols, iy=(idx/m.cols)|0;
+            const dx=ix+0.5-px, dy=iy+0.5-py;
+            if(dx*dx+dy*dy>6.76) continue;
+            const t=m.eat(ix,iy); got++;
+            Particles.fly(ix+0.5,iy+0.5,px,py,t===2?Themes.current.pellet:"#ff6a3d");
+            if(t===1) g.eatDot(pac,true); else if(t===2) g.eatPower(pac);
+          }
+        }
+      }
+    }
+    this.eventT-=dt;
+    if(this.eventT<=0){ this.eventT=20+Math.random()*15; this.randomEvent(); }
+  }
+  apply(pac,it){
+    const g=this.g, fx=pac.run.effects, def=POWER_TYPES.find(p=>p.type===it.type);
+    switch(it.type){
+      case "speed": fx.speed=6; AudioMan.sfx("speed"); break;
+      case "shield": fx.shield=8; AudioMan.sfx("shield"); break;
+      case "freeze": g.freeze=4; AudioMan.sfx("freeze"); break;
+      case "double": fx.double=8; AudioMan.sfx("double"); break;
+      case "life": pac.run.lives++; AudioMan.sfx("life"); break;
+      case "fruit":{ const pts=100+g.level*10; g.score.add(pac,pts,"+"+pts,"#ff8a8a"); AudioMan.sfx("fruit"); break; }
+      case "magnet": fx.magnet=6; pac.magnetT=0; AudioMan.sfx("magnet"); break;
+    }
+    if(it.type!=="fruit") g.score.add(pac,25,def.label,def.color);
+    Save.data.stats.powerups++; pac.char.stats.powerups++;
+    Particles.burst(it.x+0.5,it.y+0.5,def.color,14,3);
+    Achv.check();
+  }
+  randomEvent(){
+    const g=this.g, r=Math.random();
+    AudioMan.sfx("event");
+    if(r<0.34){ for(let i=0;i<3;i++) this.spawn("fruit"); UI.banner("\u{1F352} FRUIT FRENZY!","Bonus fruit has appeared",2.2); }
+    else if(r<0.67){ g.slowGhostsT=5; UI.banner("\u{1F40C} GHOSTS SLOWED!","Ghosts are sluggish for 5 seconds",2.2); }
+    else{ g.dotRushT=8; UI.banner("\u{2728} DOT RUSH!","Dots are worth double for 8 seconds",2.2); }
+  }
+  drawIcon(ctx,type,x,y,s){
+    ctx.save(); ctx.translate(x,y);
+    switch(type){
+      case "speed":
+        ctx.fillStyle="#ffd23f"; ctx.beginPath();
+        ctx.moveTo(0.12*s,-0.5*s); ctx.lineTo(-0.2*s,0.08*s); ctx.lineTo(-0.02*s,0.08*s);
+        ctx.lineTo(-0.12*s,0.5*s); ctx.lineTo(0.2*s,-0.08*s); ctx.lineTo(0.02*s,-0.08*s);
+        ctx.closePath(); ctx.fill(); break;
+      case "shield":
+        ctx.fillStyle="#57e6ff"; ctx.beginPath();
+        ctx.moveTo(0,-0.45*s); ctx.quadraticCurveTo(0.42*s,-0.32*s,0.36*s,0.08*s);
+        ctx.quadraticCurveTo(0.3*s,0.34*s,0,0.5*s);
+        ctx.quadraticCurveTo(-0.3*s,0.34*s,-0.36*s,0.08*s);
+        ctx.quadraticCurveTo(-0.42*s,-0.32*s,0,-0.45*s); ctx.fill(); break;
+      case "freeze":
+        ctx.strokeStyle="#a8e8ff"; ctx.lineWidth=0.09*s; ctx.beginPath();
+        for(let i=0;i<3;i++){ const a=i*Math.PI/3;
+          ctx.moveTo(-Math.cos(a)*0.45*s,-Math.sin(a)*0.45*s); ctx.lineTo(Math.cos(a)*0.45*s,Math.sin(a)*0.45*s); }
+        ctx.stroke(); break;
+      case "double":
+        ctx.fillStyle="#ff7bd5"; ctx.font="bold "+0.62*s+"px 'Segoe UI',sans-serif";
+        ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText("x2",0,0.04*s); break;
+      case "life":
+        ctx.fillStyle="#ff5b6a"; ctx.beginPath();
+        ctx.arc(-0.16*s,-0.14*s,0.2*s,0,6.2832); ctx.arc(0.16*s,-0.14*s,0.2*s,0,6.2832);
+        ctx.moveTo(-0.34*s,-0.04*s); ctx.lineTo(0,0.44*s); ctx.lineTo(0.34*s,-0.04*s);
+        ctx.closePath(); ctx.fill(); break;
+      case "fruit":
+        ctx.strokeStyle="#7dff6a"; ctx.lineWidth=0.07*s; ctx.beginPath();
+        ctx.moveTo(-0.12*s,0.14*s); ctx.quadraticCurveTo(0,0,0.14*s,-0.4*s);
+        ctx.moveTo(0.2*s,0.2*s); ctx.quadraticCurveTo(0.2*s,-0.1*s,0.14*s,-0.4*s); ctx.stroke();
+        ctx.fillStyle="#ff4d4d"; ctx.beginPath(); ctx.arc(-0.14*s,0.2*s,0.18*s,0,6.2832); ctx.arc(0.2*s,0.26*s,0.18*s,0,6.2832); ctx.fill(); break;
+      case "magnet":
+        ctx.strokeStyle="#ff6a3d"; ctx.lineWidth=0.18*s; ctx.beginPath();
+        ctx.arc(0,-0.05*s,0.26*s,Math.PI,0); ctx.stroke();
+        ctx.strokeStyle="#ff6a3d"; ctx.beginPath();
+        ctx.moveTo(-0.26*s,-0.05*s); ctx.lineTo(-0.26*s,0.3*s); ctx.moveTo(0.26*s,-0.05*s); ctx.lineTo(0.26*s,0.3*s); ctx.stroke();
+        ctx.fillStyle="#fff"; ctx.fillRect(-0.35*s,0.26*s,0.18*s,0.14*s); ctx.fillRect(0.17*s,0.26*s,0.18*s,0.14*s); break;
+    }
+    ctx.restore();
+  }
+  draw(ctx,g){
+    const ts=g.ts;
+    for(const it of this.items){
+      if(it.ttl<2.5 && Math.floor(g.time*6)%2===0) continue;
+      const x=g.ox+(it.x+0.5)*ts, y=g.oy+(it.y+0.5)*ts+Math.sin(it.phase)*ts*0.08;
+      const col=this.colorOf(it.type);
+      ctx.fillStyle=col; ctx.globalAlpha=0.16;
+      ctx.beginPath(); ctx.arc(x,y,ts*0.42,0,6.2832); ctx.fill();
+      ctx.globalAlpha=1;
+      this.drawIcon(ctx,it.type,x,y,ts*0.8);
+    }
+  }
+}
+/* ============================ LEVELS (unlimited) ============================ */
+class LevelManager{
+  constructor(game){ this.g=game; this.level=1; this.seedBase=(Math.random()*1e9)|0; }
+  load(level){
+    this.level=Math.max(1,Math.floor(level));
+    const seed=(this.seedBase+this.level*7919)>>>0;
+    this.g.maze=MazeGenerator.generate(this.level,this.g.diff,seed);
+    this.g.wallDirty=true;
+  }
+  next(){ this.load(this.level+1); }
+}
+/* ============================ INPUT ============================ */
+class InputManager{
+  constructor(game){
+    this.g=game; this.capture=null; this.swipe=null; this._hold=null;
+    window.addEventListener("keydown",e=>this.onKey(e));
+    const cv=document.getElementById("game-canvas");
+    cv.addEventListener("pointerdown",e=>{ this.swipe={x:e.clientX,y:e.clientY,id:e.pointerId}; });
+    cv.addEventListener("pointerup",e=>{
+      if(!this.swipe||this.swipe.id!==e.pointerId) return;
+      const dx=e.clientX-this.swipe.x, dy=e.clientY-this.swipe.y; this.swipe=null;
+      if(Math.abs(dx)<24&&Math.abs(dy)<24) return;
+      this.command(Math.abs(dx)>Math.abs(dy)?(dx>0?1:3):(dy>0?2:0));
+    });
+    document.querySelectorAll("#dpad .dbtn").forEach(b=>{
+      const d=+b.dataset.dir;
+      b.addEventListener("pointerdown",e=>{ e.preventDefault(); this.command(d);
+        try{ b.setPointerCapture(e.pointerId); }catch(err){}
+        if(this._hold) clearInterval(this._hold);
+        this._hold=setInterval(()=>this.command(d),160); });
+      const end=()=>{ if(this._hold){ clearInterval(this._hold); this._hold=null; } };
+      b.addEventListener("pointerup",end); b.addEventListener("pointercancel",end);
+    });
+    for(const el of [cv,document.getElementById("touch-controls")])
+      el.addEventListener("touchmove",e=>e.preventDefault(),{passive:false});
+    cv.addEventListener("contextmenu",e=>e.preventDefault());
+  }
+  command(d){ const g=this.g; if(g.state!=="playing") return; const p=g.pacMan.active; if(p) p.setDesired(d,g.maze); }
+  coopCommand(pi,d){ const g=this.g; if(g.state!=="playing") return; const p=g.pacMan.deployed[pi]; if(p&&p.state==="alive") p.setDesired(d,g.maze); }
+  onKey(e){
+    const g=this.g;
+    if(this.capture){ e.preventDefault(); const cap=this.capture; this.capture=null; if(e.code!=="Escape") UI.assignKey(cap,e.code); return; }
+    const inGame=!document.getElementById("screen-game").classList.contains("hidden");
+    const modalOpen=!document.getElementById("modal-root").classList.contains("hidden");
+    if(inGame && ["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","Tab"].includes(e.code)) e.preventDefault();
+    if(e.code==="Escape"){ if(modalOpen) UI.closeModal(); else if(inGame&&g.state==="playing") g.pause(); return; }
+    if(modalOpen){ if(e.code==="Enter") UI.modalEnter(); return; }
+    if(!inGame){ if(e.code==="Enter") g.startGame({}); return; }
+    if(e.code==="Space"){ g.togglePause(); return; }
+    if(e.code==="Enter"){ if(g.state==="gameover") g.restartRun(); return; }
+    if(e.code==="Tab"){ g.pacMan.cycleActive(); return; }
+    if(e.code.startsWith("Digit")){ const n=+e.code.slice(5); if(n>=1&&n<=9) g.pacMan.selectIndex(n-1); return; }
+    const map={ArrowUp:0,ArrowRight:1,ArrowDown:2,ArrowLeft:3,KeyW:0,KeyD:1,KeyS:2,KeyA:3};
+    if(map[e.code]!==undefined){ this.command(map[e.code]); return; }
+    if(g.settings.mode==="coop"){
+      const kms=g.settings.keymaps;
+      for(let p=0;p<3;p++) for(let d=0;d<4;d++) if(kms[p][d]===e.code){ this.coopCommand(p+1,d); return; }
+    }
+  }
+}
+/* ============================ VIRTUAL JOYSTICK ============================ */
+class JoystickController{
+  constructor(game){
+    this.g=game; this.base=document.getElementById("joystick-base"); this.knob=document.getElementById("joystick-knob");
+    this.pid=null; this.diagT=0;
+    this.base.addEventListener("pointerdown",e=>{ e.preventDefault(); this.pid=e.pointerId;
+      try{ this.base.setPointerCapture(e.pointerId); }catch(err){} this.move(e); });
+    this.base.addEventListener("pointermove",e=>{ if(e.pointerId===this.pid) this.move(e); });
+    const end=e=>{ if(e.pointerId===this.pid){ this.pid=null; this.knob.style.transform="translate(0px,0px)"; } };
+    this.base.addEventListener("pointerup",end); this.base.addEventListener("pointercancel",end);
+  }
+  move(e){
+    const r=this.base.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2;
+    const dx=e.clientX-cx, dy=e.clientY-cy, len=Math.hypot(dx,dy)||1;
+    const max=r.width*0.32, k=Math.min(1,max/len);
+    this.knob.style.transform="translate("+(dx*k)+"px,"+(dy*k)+"px)";
+    if(len<r.width*0.12) return;
+    const g=this.g; if(g.state!=="playing") return;
+    const p=g.pacMan.active; if(!p) return;
+    const nx=dx/len, ny=dy/len, ax=Math.abs(nx), ay=Math.abs(ny);
+    let d;
+    if(g.settings.diagonal && ax>0.45 && ay>0.45){ this.diagT++; d=(this.diagT%2===0)?(nx>0?1:3):(ny>0?2:0); }
+    else d=ax>ay?(nx>0?1:3):(ny>0?2:0);
+    p.setDesired(d,g.maze);
+  }
+}
+/* ============================ GAME MANAGER ============================ */
+class GameManager{
+  constructor(){
+    this.state="menu"; this.maze=null; this.ghosts=[]; this.time=0;
+    this.levelScore=0; this.fright=0; this.freeze=0; this.ghostChain=0;
+    this.ghostMode="scatter"; this.modeT=0; this.deathPause=0; this.shake=0;
+    this.slowGhostsT=0; this.dotRushT=0; this.survivalT=0; this.survBonusAcc=0; this.waveT=25;
+    this.teamLives=0; this.wallDirty=true; this.quality=1;
+    this.fps=60; this._fpsAcc=0; this._fpsN=0; this._lowT=0; this._warned=false;
+    this._hudT=0; this._saveT=12; this._fieldCache=new Map(); this._fieldT=0; this._last=0; this._lcT=0;
+    this.levelMan=new LevelManager(this);
+    this.pacMan=new PacmanManager(this);
+    this.score=new ScoreManager(this);
+    this.power=new PowerUpManager(this);
+    this.canvas=document.getElementById("game-canvas");
+    this.ctx=this.canvas.getContext("2d");
+    this.wallCanvas=document.createElement("canvas");
+    this.ts=20; this.ox=0; this.oy=0; this.dpr=1;
+  }
+  get settings(){ return Save.data.settings; }
+  get diff(){ return this.settings.difficulty; }
+  get level(){ return this.levelMan.level; }
+  modeName(){ return {classic:"Classic",unlimited:"Unlimited",team:"Team",survival:"Survival",ai:"AI Pac-Man",coop:"Co-op"}[this.settings.mode]||"Classic"; }
+  frightDur(){ const b=this.diff==="easy"?8:this.diff==="hard"?4.5:6; return clamp(b-this.level*0.08,2.2,10); }
+  fieldFor(c,r,ghost){
+    const k=c+","+r+","+(ghost?1:0);
+    let f=this._fieldCache.get(k);
+    if(!f){ if(this._fieldCache.size>32) this._fieldCache.clear(); f=this.maze.bfsField(c,r,ghost); this._fieldCache.set(k,f); }
+    return f;
+  }
+  nearestPac(g){
+    let best=null, bd=1e9;
+    for(const p of this.pacMan.deployed){
+      if(p.state!=="alive") continue;
+      let d=Math.abs(p.tx-g.tx)+Math.abs(p.ty-g.ty);
+      if(p===this.pacMan.active) d*=0.85;
+      if(d<bd){ bd=d; best=p; }
+    }
+    return best;
+  }
+  ghostCount(){
+    if(this.settings.mode==="survival") return Math.min(12,4+Math.floor(this.survivalT/25));
+    let n=4+Math.floor((this.level-1)/4);
+    if(this.diff==="hard") n++;
+    return Math.min(9,n);
+  }
+  spawnGhosts(){ this.ghosts=[]; const n=this.ghostCount(); for(let i=0;i<n;i++) this.ghosts.push(new Ghost(GHOST_ORDER[i%4],i,this.maze)); }
+  totalLives(){ let t=0; for(const r of this.pacMan.runs.values()) t+=Math.max(0,r.lives); return t; }
+  resetTimers(){
+    this.fright=0; this.freeze=0; this.ghostChain=0; this.ghostMode="scatter"; this.modeT=0;
+    this.deathPause=0; this.shake=0; this.slowGhostsT=0; this.dotRushT=0; this.levelScore=0;
+  }
+  startGame(opts){
+    opts=opts||{};
+    AudioMan.init(); AudioMan.resume();
+    const s=this.settings;
+    if(opts.mode) s.mode=opts.mode;
+    if(s.mode==="ai") while(Save.data.roster.length<3) this.pacMan.addCharacter();
+    if(s.mode==="coop") while(Save.data.roster.length<2) this.pacMan.addCharacter();
+    this.pacMan.resetRuns();
+    this.levelMan.seedBase=(Math.random()*1e9)|0;
+    this.levelMan.load(opts.level||s.startLevel||1);
+    this.pacMan.deploy();
+    this.spawnGhosts();
+    this.power.reset();
+    this.time=0; this.resetTimers();
+    this.survivalT=0; this.survBonusAcc=0; this.waveT=25;
+    this.teamLives=3+this.pacMan.deployed.length;
+    this.state="playing";
+    UI.showScreen("game"); UI.closeModal(true); this.resize();
+    AudioMan.setMusic(s.music);
+    UI.banner("LEVEL "+this.level,this.modeName()+" - "+this.diff.toUpperCase(),2);
+    Save.data.stats.games++; Save.persist();
+    this.saveSnapshot();
+  }
+  saveSnapshot(){
+    if(this.state==="menu"||this.state==="gameover"||!this.maze) return;
+    const m=this.maze, items=[];
+    for(let i=0;i<m.items.length;i++) if(m.items[i]) items.push([i,m.items[i]]);
+    const runs={}; for(const [id,r] of this.pacMan.runs) runs[id]={score:r.score,lives:r.lives};
+    const pos=this.pacMan.deployed.map(p=>({id:p.id,tx:p.tx,ty:p.ty,state:p.state}));
+    Save.data.snapshot={ mode:this.settings.mode, level:this.level, seedBase:this.levelMan.seedBase,
+      items, runs, pos, survivalT:this.survivalT, teamLives:this.teamLives,
+      activeId:this.pacMan.active?this.pacMan.active.id:null, t:Date.now() };
+    Save.persist();
+  }
+  continueGame(){
+    const snap=Save.data.snapshot;
+    if(!snap){ UI.toast("No saved game found.","warn"); return; }
+    const s=this.settings;
+    s.mode=["classic","unlimited","team","survival","ai","coop"].includes(snap.mode)?snap.mode:"classic";
+    this.pacMan.resetRuns();
+    this.levelMan.seedBase=(typeof snap.seedBase==="number")?snap.seedBase:(Math.random()*1e9)|0;
+    this.levelMan.load(Math.max(1,Math.floor(+snap.level||1)));
+    if(snap.runs) for(const id in snap.runs){
+      const r=this.pacMan.runFor(id);
+      r.score=Math.max(0,+snap.runs[id].score||0);
+      r.lives=clamp(Math.floor(+snap.runs[id].lives||0),0,99);
+    }
+    if(snap.activeId && Save.data.roster.some(c=>c.id===snap.activeId)) Save.data.activeId=snap.activeId;
+    this.pacMan.deploy();
+    if(Array.isArray(snap.items)){
+      const m=this.maze; m.items.fill(0); m.dotsLeft=0;
+      for(const pair of snap.items){
+        if(!Array.isArray(pair)) continue;
+        const i=pair[0], t=pair[1];
+        if(Number.isInteger(i)&&i>=0&&i<m.items.length&&m.grid[i]===0&&(t===1||t===2)){ m.items[i]=t; m.dotsLeft++; }
+      }
+      if(m.dotsLeft===0){ for(let i=0;i<m.items.length;i++) if(m.grid[i]===0){ m.items[i]=1; m.dotsLeft++; } }
+    }
+    if(Array.isArray(snap.pos)) for(const sp of snap.pos){
+      const p=this.pacMan.deployed.find(p=>p.id===sp.id);
+      if(!p) continue;
+      if(this.maze.walkable(sp.tx,sp.ty,false)){ p.tx=sp.tx; p.ty=sp.ty; }
+      if(sp.state==="ko") p.state="ko";
+    }
+    if(!this.pacMan.anyAlive()){ const p=this.pacMan.deployed[0]; if(p){ p.state="alive"; p.run.lives=Math.max(p.run.lives,1); } }
+    this.spawnGhosts(); this.power.reset();
+    this.time=0; this.resetTimers();
+    this.survivalT=Math.max(0,+snap.survivalT||0); this.waveT=this.survivalT+25; this.survBonusAcc=0;
+    this.teamLives=Math.max(1,Math.floor(+snap.teamLives||3));
+    this.state="playing";
+    UI.showScreen("game"); UI.closeModal(true); this.resize();
+    AudioMan.setMusic(s.music);
+    UI.banner("CONTINUE - LEVEL "+this.level,"Progress restored",2);
+    Save.persist();
+  }
+  pause(){ if(this.state!=="playing") return; this.state="paused"; this.saveSnapshot(); AudioMan.stopMusic(); UI.openPause(); }
+  resume(){ if(this.state!=="paused") return; UI.closeModal(true); this.state="playing"; AudioMan.setMusic(this.settings.music); }
+  togglePause(){ if(this.state==="playing") this.pause(); else if(this.state==="paused") this.resume(); }
+  quitToMenu(){
+    if(this.state==="playing"||this.state==="paused") this.saveSnapshot();
+    this.state="menu"; AudioMan.setMusic(this.settings.music);
+    UI.showScreen("menu"); UI.closeModal(true);
+  }
+  restartLevel(){
+    this.levelMan.load(this.level);
+    this.pacMan.resetPositions(false);
+    this.spawnGhosts(); this.power.reset(); this.resetTimers();
+    this.state="playing"; UI.closeModal(true); this.resize();
+    AudioMan.setMusic(this.settings.music);
+    UI.banner("LEVEL "+this.level,"Restarted",1.6);
+  }
+  restartRun(){ this.startGame({level:this.settings.startLevel}); }
+  continueRun(){
+    for(const p of this.pacMan.deployed){ p.run.lives=Math.max(p.run.lives,3); p.state="alive"; }
+    this.teamLives=Math.max(this.teamLives,3);
+    this.pacMan.resetPositions(false);
+    this.spawnGhosts(); this.power.reset(); this.resetTimers();
+    this.state="playing"; UI.closeModal(true);
+    AudioMan.setMusic(this.settings.music);
+    UI.banner("CONTINUE!","Lives restored - score kept",2);
+    this.saveSnapshot();
+  }
+  gameOver(){
+    this.state="gameover";
+    AudioMan.sfx("gameover"); AudioMan.stopMusic();
+    const total=this.score.total();
+    if(this.settings.mode==="survival") Save.data.stats.bestSurvival=Math.max(Save.data.stats.bestSurvival,this.survivalT);
+    let topId=null, topScore=-1;
+    for(const [id,r] of this.pacMan.runs) if(r.score>topScore){ topScore=r.score; topId=id; }
+    const topChar=Save.data.roster.find(c=>c.id===topId);
+    Save.data.highScores.push({score:total,name:topChar?topChar.name:"Pac",mode:this.settings.mode,level:this.level,date:Date.now()});
+    Save.data.highScores.sort((a,b)=>b.score-a.score);
+    Save.data.highScores=Save.data.highScores.slice(0,10);
+    Save.data.snapshot=null; Save.flush();
+    Achv.check(true);
+    UI.openGameOver(total);
+  }
+  killPac(p){
+    p.state="dying"; p.deathT=1.15; p.dir=-1; p.nextDir=-1; p.progress=0;
+    this.deathPause=0.9; this.shake=0.5;
+    AudioMan.sfx("death");
+    Particles.burst(entityX(p),entityY(p),p.char.color,20,4);
+    Save.data.stats.deaths++; p.char.stats.deaths++;
+    p.run.combo=0; p.run.comboT=0;
+    if(this.settings.unlimitedLives){}
+    else if(this.settings.sharedLives&&this.settings.mode==="team") this.teamLives--;
+    else p.run.lives--;
+    Save.persist();
+  }
+  finishDeath(p){
+    const shared=this.settings.sharedLives&&this.settings.mode==="team";
+    const alive=this.settings.unlimitedLives||(shared?this.teamLives>0:p.run.lives>0);
+    if(alive){
+      const t=this.maze.pacSpawn;
+      p.tx=t.x; p.ty=t.y; p.dir=-1; p.nextDir=-1; p.progress=0; p.state="alive"; p.invuln=2.5; p.aiKick=0;
+    }else{
+      p.state="ko";
+      UI.toast(p.name+" is KO'd!","warn");
+      if(this.pacMan.active===p) this.pacMan.autoSwitchAlive();
+      if(!this.pacMan.anyAlive()) this.gameOver();
+    }
+  }
+  eatDot(p,viaMagnet){
+    this.score.dot(p);
+    Save.data.stats.dots++; p.char.stats.dots++;
+    if(!viaMagnet) AudioMan.sfx("waka");
+  }
+  eatPower(p){
+    this.score.add(p,50,"POWER!","#ffd23f");
+    Save.data.stats.dots++; p.char.stats.dots++;
+    this.fright=this.frightDur(); this.ghostChain=0;
+    for(const g of this.ghosts) if(g.state==="normal") reverseEntity(g,this.maze,true);
+    AudioMan.sfx("power");
+    Particles.burst(entityX(p),entityY(p),Themes.current.pellet,18,4);
+  }
+  levelComplete(){
+    this.state="levelcomplete"; this._lcT=2.6;
+    const bonus=100*this.level+25*this.totalLives();
+    const p=this.pacMan.active||this.pacMan.deployed[0];
+    if(p) this.score.add(p,bonus,null);
+    Save.data.stats.levelsCompleted++;
+    Save.data.stats.bestLevel=Math.max(Save.data.stats.bestLevel,this.level);
+    AudioMan.sfx("levelup");
+    Particles.burst(this.maze.cols/2,this.maze.rows/2,Themes.current.accent2,40,6);
+    UI.banner("LEVEL "+this.level+" CLEAR!","Bonus +"+fmt(bonus),2.4);
+    Achv.check(true); Save.persist();
+  }
+  nextLevel(){
+    this.levelMan.next();
+    this.pacMan.resetPositions(true);
+    this.spawnGhosts(); this.power.reset(); this.resetTimers();
+    this.state="playing";
+    UI.banner("LEVEL "+this.level,"Ghosts: "+this.ghosts.length+" - faster and smarter!",2);
+    this.resize(); this.saveSnapshot();
+  }
+  update(dt){
+    this.time+=dt;
+    if(this.state==="levelcomplete"){ this._lcT-=dt; Particles.update(dt); if(this._lcT<=0) this.nextLevel(); return; }
+    if(this.state!=="playing"){ Particles.update(dt); return; }
+    Save.data.stats.playTime+=dt;
+    this._fieldT+=dt; if(this._fieldT>0.22){ this._fieldT=0; this._fieldCache.clear(); }
+    if(this.fright>0){ this.fright-=dt; if(this.fright<=0){ this.fright=0; this.ghostChain=0; } }
+    else{
+      this.modeT+=dt;
+      const sc=this.diff==="hard"?4:6, ch=this.diff==="hard"?24:18;
+      if(this.ghostMode==="scatter"&&this.modeT>sc){ this.ghostMode="chase"; this.modeT=0; for(const g of this.ghosts) if(g.state==="normal") reverseEntity(g,this.maze,true); }
+      else if(this.ghostMode==="chase"&&this.modeT>ch){ this.ghostMode="scatter"; this.modeT=0; for(const g of this.ghosts) if(g.state==="normal") reverseEntity(g,this.maze,true); }
+    }
+    this.freeze=Math.max(0,this.freeze-dt);
+    this.deathPause=Math.max(0,this.deathPause-dt);
+    this.shake=Math.max(0,this.shake-dt*1.5);
+    this.slowGhostsT=Math.max(0,this.slowGhostsT-dt);
+    this.dotRushT=Math.max(0,this.dotRushT-dt);
+    if(this.settings.mode==="survival"){
+      this.survivalT+=dt;
+      this.survBonusAcc+=dt*5*this.pacMan.deployed.filter(p=>p.state==="alive").length;
+      if(this.survBonusAcc>=1){
+        const pts=Math.floor(this.survBonusAcc); this.survBonusAcc-=pts;
+        const p=this.pacMan.active; if(p&&p.state==="alive") this.score.add(p,pts,null);
+      }
+      if(this.survivalT>this.waveT&&this.ghosts.length<12){
+        this.waveT+=25;
+        this.ghosts.push(new Ghost(GHOST_ORDER[this.ghosts.length%4],this.ghosts.length,this.maze));
+        UI.toast("A new ghost joins the hunt!","warn");
+      }
+      Save.data.stats.bestSurvival=Math.max(Save.data.stats.bestSurvival,this.survivalT);
+    }
+    for(const p of this.pacMan.deployed) p.update(dt,this);
+    for(const g of this.ghosts) g.update(dt,this);
+    CollisionSystem.update(this);
+    this.power.update(dt);
+    Particles.ambient(Themes.current,this.maze,dt);
+    Particles.update(dt);
+    if(this.maze.dotsLeft<=0) this.levelComplete();
+    Achv.tick(dt);
+    this._hudT-=dt; if(this._hudT<=0){ this._hudT=0.2; UI.updateHUD(); }
+    this._saveT-=dt; if(this._saveT<=0){ this._saveT=12; this.saveSnapshot(); }
+  }
+  resize(){
+    if(!this.maze) return;
+    const wrap=document.getElementById("canvas-wrap");
+    const W=wrap.clientWidth-12, H=wrap.clientHeight-12;
+    if(W<=0||H<=0) return;
+    const m=this.maze;
+    this.ts=Math.max(8,Math.min(W/m.cols,H/m.rows));
+    const cw=this.ts*m.cols, ch=this.ts*m.rows;
+    this.dpr=Math.min(window.devicePixelRatio||1,2);
+    this.canvas.width=Math.round(cw*this.dpr); this.canvas.height=Math.round(ch*this.dpr);
+    this.canvas.style.width=cw+"px"; this.canvas.style.height=ch+"px";
+    this.ox=0; this.oy=0; this.wallDirty=true;
+  }
+  buildWalls(){
+    this.wallDirty=false;
+    const m=this.maze, wc=this.wallCanvas;
+    wc.width=this.canvas.width; wc.height=this.canvas.height;
+    const c=wc.getContext("2d");
+    c.setTransform(this.dpr,0,0,this.dpr,0,0);
+    const ts=this.ts, ox=this.ox, oy=this.oy, th=Themes.current, inset=ts*0.16;
+    const wallSegs=[], doorSegs=[];
+    for(let r=0;r<m.rows;r++) for(let cc=0;cc<m.cols;cc++){
+      if(m.grid[m.idx(cc,r)]!==0) continue;
+      const x=ox+cc*ts, y=oy+r*ts;
+      const nb=[[cc,r-1,0],[cc+1,r,1],[cc,r+1,2],[cc-1,r,3]];
+      for(const [nc,nr,k] of nb){
+        if(m.walkable(nc,nr,false)) continue;
+        const arr=m.cell(nc,nr)===3?doorSegs:wallSegs;
+        if(k===0) arr.push([x-inset,y-inset,x+ts+inset,y-inset]);
+        else if(k===2) arr.push([x-inset,y+ts+inset,x+ts+inset,y+ts+inset]);
+        else if(k===3) arr.push([x-inset,y-inset,x-inset,y+ts+inset]);
+        else arr.push([x+ts+inset,y-inset,x+ts+inset,y+ts+inset]);
+      }
+    }
+    const drawSegs=(segs,color,lw,blur)=>{
+      c.strokeStyle=color; c.lineWidth=lw; c.lineCap="round";
+      c.shadowColor=th.glow; c.shadowBlur=blur;
+      c.beginPath();
+      for(const s of segs){ c.moveTo(s[0],s[1]); c.lineTo(s[2],s[3]); }
+      c.stroke();
+    };
+    drawSegs(wallSegs,th.wall,ts*0.1,ts*0.35);
+    c.shadowBlur=0;
+    drawSegs(wallSegs,th.flash,ts*0.035,0);
+    drawSegs(doorSegs,th.accent2,ts*0.08,ts*0.2);
+  }
+  render(){
+    const ctx=this.ctx, m=this.maze;
+    if(!m) return;
+    const w=this.canvas.width/this.dpr, h=this.canvas.height/this.dpr, th=Themes.current;
+    ctx.setTransform(this.dpr,0,0,this.dpr,0,0);
+    ctx.fillStyle=th.bg; ctx.fillRect(0,0,w,h);
+    if(this.shake>0) ctx.translate((Math.random()-0.5)*this.shake*8,(Math.random()-0.5)*this.shake*8);
+    if(this.wallDirty) this.buildWalls();
+    ctx.drawImage(this.wallCanvas,0,0,w,h);
+    ctx.fillStyle=th.slow; ctx.globalAlpha=0.13;
+    for(let i=0;i<m.slow.length;i++) if(m.slow[i]){
+      const cc=i%m.cols, r=(i/m.cols)|0;
+      ctx.fillRect(this.ox+cc*this.ts+1,this.oy+r*this.ts+1,this.ts-2,this.ts-2);
+    }
+    ctx.globalAlpha=1;
+    ctx.fillStyle=th.dot; ctx.beginPath();
+    for(let i=0;i<m.items.length;i++) if(m.items[i]===1){
+      const cc=i%m.cols, r=(i/m.cols)|0, x=this.ox+(cc+0.5)*this.ts, y=this.oy+(r+0.5)*this.ts;
+      ctx.moveTo(x+this.ts*0.07,y); ctx.arc(x,y,this.ts*0.07,0,6.2832);
+    }
+    ctx.fill();
+    const pr=this.ts*0.16*(1+0.25*Math.sin(this.time*5));
+    ctx.fillStyle=th.pellet; ctx.beginPath();
+    for(let i=0;i<m.items.length;i++) if(m.items[i]===2){
+      const cc=i%m.cols, r=(i/m.cols)|0, x=this.ox+(cc+0.5)*this.ts, y=this.oy+(r+0.5)*this.ts;
+      ctx.moveTo(x+pr,y); ctx.arc(x,y,pr,0,6.2832);
+    }
+    ctx.fill();
+    this.power.draw(ctx,this);
+    for(const p of this.pacMan.deployed) p.draw(ctx,this);
+    for(const g of this.ghosts) g.draw(ctx,this);
+    Particles.draw(ctx,this);
+    if(this.fright>0){ ctx.fillStyle="rgba(33,53,255,0.05)"; ctx.fillRect(0,0,w,h); }
+  }
+  loop(t){
+    requestAnimationFrame(tt=>this.loop(tt));
+    if(!this._last) this._last=t;
+    let dt=(t-this._last)/1000; this._last=t;
+    if(dt>0.05) dt=0.05; if(dt<0) dt=0;
+    this._fpsAcc+=dt; this._fpsN++;
+    if(this._fpsAcc>=0.5){
+      this.fps=Math.round(this._fpsN/this._fpsAcc); this._fpsAcc=0; this._fpsN=0;
+      if(this.fps<35&&this.state==="playing"){
+        this._lowT+=0.5;
+        if(this._lowT>2&&this.quality){
+          this.quality=0; Particles.quality=0;
+          if(!this._warned){ this._warned=true; UI.toast("Low FPS detected - reducing effects to keep gameplay smooth.","warn"); }
+        }
+      }else this._lowT=0;
+    }
+    if(this.state!=="menu"){ this.update(dt); this.render(); }
+  }
+}
+/* ============================ UI MANAGER ============================ */
+class UIManager{
+  constructor(game){
+    this.g=game; this.modalKind=null; this.enterAction=null; this._bannerTimer=null; this._confirmYes=null; this._charUnlimited=false;
+    this.el={};
+    for(const id of ["screen-menu","screen-game","modal-root","modal-title","modal-body","modal-close","toast-root","banner",
+      "menu-high","menu-mode","menu-level","btn-continue","hud-level","hud-score","hud-high","hud-name","hud-count","hud-lives",
+      "hud-ghosts","hud-diff","hud-theme","hud-effects","hud-fps","hud-fps-wrap","btn-sound"])
+      this.el[id]=document.getElementById(id);
+    document.addEventListener("click",e=>{
+      const b=e.target.closest("[data-action]");
+      if(!b) return;
+      AudioMan.init(); AudioMan.resume();
+      this.action(b.dataset.action,b);
+    });
+    document.addEventListener("input",e=>this.onInput(e));
+    document.addEventListener("change",e=>this.onInput(e));
+    this.el["modal-root"].addEventListener("pointerdown",e=>{
+      if(e.target===this.el["modal-root"]&&this.modalKind!=="gameover") this.closeModal();
+    });
+  }
+  /* ---------- modal plumbing ---------- */
+  open(title,html,kind,enter){
+    this.modalKind=kind||"panel"; this.enterAction=enter||null;
+    this.el["modal-title"].textContent=title;
+    this.el["modal-body"].innerHTML=html;
+    this.el["modal-root"].classList.remove("hidden");
+    this.el["modal-close"].style.display=(kind==="gameover")?"none":"";
+    this.el["modal-body"].scrollTop=0;
+  }
+  closeModal(force){
+    if(this.modalKind==="gameover"&&!force) return;
+    const was=this.modalKind;
+    this.el["modal-root"].classList.add("hidden");
+    this.modalKind=null; this.enterAction=null; this._confirmYes=null;
+    if(Input) Input.capture=null;
+    if(!force&&this.g.state==="paused"&&was&&was!=="pause") this.openPause();
+  }
+  modalEnter(){ if(this.enterAction) this.enterAction(); else this.closeModal(); }
+  confirm(msg,onYes){
+    this._confirmYes=onYes;
+    this.open("Confirm",'<p>'+esc(msg)+'</p><div class="row"><button class="btn danger" data-action="confirm-yes">Yes, do it</button><button class="btn" data-action="confirm-no">Cancel</button></div>',
+      "confirm",()=>{ const f=this._confirmYes; this.closeModal(true); if(f) f(); });
+  }
+  toast(msg,type){
+    const root=this.el["toast-root"];
+    while(root.children.length>=4) root.removeChild(root.firstChild);
+    const d=document.createElement("div");
+    d.className="toast"+(type?" "+type:"");
+    d.textContent=msg;
+    root.appendChild(d);
+    setTimeout(()=>{ d.classList.add("out"); setTimeout(()=>{ if(d.parentNode) d.parentNode.removeChild(d); },450); },3200);
+  }
+  banner(title,sub,dur){
+    const b=this.el["banner"];
+    b.querySelector(".b-title").textContent=title;
+    b.querySelector(".b-sub").textContent=sub||"";
+    b.classList.add("show");
+    if(this._bannerTimer) clearTimeout(this._bannerTimer);
+    this._bannerTimer=setTimeout(()=>b.classList.remove("show"),(dur||2)*1000);
+  }
+  showScreen(name){
+    this.el["screen-menu"].classList.toggle("hidden",name!=="menu");
+    this.el["screen-game"].classList.toggle("hidden",name!=="game");
+    if(name==="game") this.g.resize();
+    if(name==="menu") this.refreshMenu();
+  }
+  refreshMenu(){
+    this.el["menu-high"].textContent=fmt(Save.data.high);
+    this.el["menu-mode"].textContent=this.g.modeName().toUpperCase();
+    this.el["menu-level"].textContent=Save.data.settings.startLevel;
+    this.el["btn-continue"].disabled=!Save.data.snapshot;
+  }
+  refreshSound(){
+    const s=Save.data.settings;
+    this.el["btn-sound"].innerHTML=(s.music||s.sfx)?"&#128266;":"&#128263;";
+  }
+  /* ---------- actions ---------- */
+  action(a,b){
+    const g=this.g;
+    if(a!=="dpad") AudioMan.sfx("click");
+    switch(a){
+      case "play": g.startGame({}); break;
+      case "continue-game": g.continueGame(); break;
+      case "unlimited": Save.data.settings.mode="unlimited"; Save.persist(); this.openCharacters(true); break;
+      case "modes": this.openModes(); break;
+      case "level": this.openLevel(); break;
+      case "difficulty": this.openDifficulty(); break;
+      case "themes": this.openThemes(); break;
+      case "characters": this.openCharacters(false); break;
+      case "howto": this.openHowTo(); break;
+      case "settings": this.openSettings(); break;
+      case "scores": this.openScores(); break;
+      case "stats": this.openStats(); break;
+      case "achievements": this.openAchievements(); break;
+      case "pause": if(g.state==="playing") g.pause(); else if(g.state==="paused") g.resume(); break;
+      case "sound-toggle":{
+        const s=Save.data.settings, on=s.music||s.sfx;
+        s.music=!on; s.sfx=!on;
+        AudioMan.setMusic(s.music); AudioMan.setSfx(s.sfx); Save.persist(); this.refreshSound();
+        if(this.modalKind==="settings") this.openSettings();
+        break;
+      }
+      case "switch-char": g.pacMan.cycleActive(); break;
+      case "modal-close": this.closeModal(); break;
+      case "resume": g.resume(); break;
+      case "restart-level": g.restartLevel(); break;
+      case "quit-menu": g.quitToMenu(); break;
+      case "go-continue": g.continueRun(); break;
+      case "go-restart": g.restartRun(); break;
+      case "go-menu": g.quitToMenu(); break;
+      case "mode-select": Save.data.settings.mode=b.dataset.mode; Save.persist(); this.openModes(); this.refreshMenu(); break;
+      case "diff-select": Save.data.settings.difficulty=b.dataset.diff; Save.persist(); this.openDifficulty(); break;
+      case "theme-select": Save.data.settings.theme=b.dataset.theme; Themes.apply(b.dataset.theme); Save.persist(); this.openThemes(); break;
+      case "level-quick":{ const inp=document.getElementById("level-input"); if(inp) inp.value=b.dataset.level; break; }
+      case "level-start":{
+        const inp=document.getElementById("level-input"), v=inp?Math.floor(+inp.value):1;
+        if(!isFinite(v)||v<1){ this.toast("Enter a level number (1 or higher).","warn"); break; }
+        Save.data.settings.startLevel=Math.min(1000000,v); Save.persist();
+        g.startGame({level:Save.data.settings.startLevel});
+        break;
+      }
+      case "char-add":{ const c=g.pacMan.addCharacter(); this.openCharacters(this._charUnlimited); this.toast(c.name+" created!","ok"); break; }
+      case "char-active":{
+        const id=b.closest(".char-row").dataset.id;
+        Save.data.activeId=id; Save.persist();
+        if(g.state!=="menu") g.pacMan.switchTo(id);
+        this.openCharacters(this._charUnlimited);
+        break;
+      }
+      case "char-delete":{
+        const id=b.closest(".char-row").dataset.id, c=Save.data.roster.find(x=>x.id===id);
+        this.confirm("Delete "+(c?c.name:"this character")+"? This cannot be undone.",()=>{
+          g.pacMan.removeCharacter(id); this.openCharacters(this._charUnlimited);
+        });
+        break;
+      }
+      case "char-stats":{ const d=b.closest(".char-row").querySelector(".char-stats"); if(d) d.classList.toggle("hidden"); break; }
+      case "play-unlimited": Save.data.settings.mode="unlimited"; Save.persist(); g.startGame({}); break;
+      case "keymap":{
+        const parts=b.dataset.keymap.split(",");
+        Input.capture={p:+parts[0],d:+parts[1]};
+        b.textContent="PRESS KEY"; b.classList.add("capturing");
+        break;
+      }
+      case "reset-progress":
+        this.confirm("Reset ALL progress? Characters, high scores, achievements, statistics and saved games will be erased.",()=>{
+          Save.reset();
+          Themes.apply(Save.data.settings.theme);
+          AudioMan.setVolume(Save.data.settings.volume); AudioMan.setMusic(Save.data.settings.music); AudioMan.setSfx(Save.data.settings.sfx);
+          document.body.dataset.touchlayout=Save.data.settings.touchLayout;
+          g.pacMan.runs.clear(); g.pacMan.deployed=[]; g.pacMan.active=null; g.state="menu";
+          this.showScreen("menu"); this.closeModal(true); this.refreshSound();
+          this.toast("Progress reset.","ok");
+        });
+        break;
+      case "confirm-yes":{ const f=this._confirmYes; this.closeModal(true); if(f) f(); break; }
+      case "confirm-no": this.closeModal(true); break;
+      case "dpad": break;
+    }
+  }
+  onInput(e){
+    const t=e.target;
+    if(t.dataset&&t.dataset.setting){
+      const s=Save.data.settings, k=t.dataset.setting;
+      let v;
+      if(t.type==="checkbox") v=t.checked;
+      else if(t.type==="range") v=(+t.value)/(k==="volume"?100:1);
+      else v=t.value;
+      s[k]=v;
+      if(k==="volume") AudioMan.setVolume(v);
+      if(k==="music") AudioMan.setMusic(v);
+      if(k==="sfx") AudioMan.setSfx(v);
+      if(k==="touchLayout") document.body.dataset.touchlayout=v;
+      if(k==="showFPS") this.el["hud-fps-wrap"].style.display=v?"":"none";
+      if(k==="idleAI"&&this.g.state!=="menu") this.g.pacMan.roles();
+      Save.persist(); this.refreshSound();
+    }
+    if(t.dataset&&t.dataset.char){
+      const row=t.closest(".char-row"); if(!row) return;
+      const c=Save.data.roster.find(x=>x.id===row.dataset.id); if(!c) return;
+      const f=t.dataset.char;
+      if(f==="name") c.name=sanitizeName(t.value);
+      else if(f==="color"){ c.color=sanitizeColor(t.value); row.querySelector(".char-preview").style.setProperty("--pc",c.color); }
+      else if(f==="size") c.size=clamp(+t.value,60,100);
+      Save.persist();
+    }
+  }
+  assignKey(cap,code){
+    const s=Save.data.settings;
+    const reserved=["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","KeyW","KeyA","KeyS","KeyD","Space","Tab","Enter","Escape"];
+    if(reserved.includes(code)||code.startsWith("Digit")){ this.toast("That key is reserved for core controls.","warn"); this.openSettings(); return; }
+    for(let p=0;p<3;p++) for(let d=0;d<4;d++)
+      if(s.keymaps[p][d]===code&&!(p===cap.p&&d===cap.d)){ this.toast("Key already used by player "+(p+2)+".","warn"); this.openSettings(); return; }
+    s.keymaps[cap.p][cap.d]=code; Save.persist(); this.openSettings();
+    this.toast("Player "+(cap.p+2)+" key set.","ok");
+  }
+  /* ---------- panels ---------- */
+  openModes(){
+    const modes=[
+      ["classic","Classic","One pac-man vs the ghosts. Traditional arcade rules."],
+      ["unlimited","Unlimited Pac-Man","Deploy your whole roster (device-capped). Switch the active pac anytime; idle ones use local AI assist."],
+      ["team","Team","All pac-men cooperate with AI assist, share pellets and (optionally) a shared life pool."],
+      ["survival","Survival","Endless ghost waves. More ghosts every 25s, ever faster. Survival bonus points."],
+      ["ai","AI Pac-Man","You control one pac; additional pac-men collect pellets and dodge ghosts automatically."],
+      ["coop","Co-op (local)","Up to 4 local players on one keyboard. P1 arrows/WASD; P2-P4 keys are configurable in Settings."]
+    ];
+    const cur=Save.data.settings.mode;
+    let html='<p>All modes are local play - no server, no online multiplayer.</p><div class="card-grid">';
+    for(const [id,name,desc] of modes)
+      html+='<div class="card'+(cur===id?" selected":"")+'" data-action="mode-select" data-mode="'+id+'"><div class="c-name">'+name+'</div><div class="c-desc">'+desc+'</div></div>';
+    html+='</div><div class="row"><button class="btn gold" data-action="play">&#9654; Start '+this.g.modeName()+' Mode</button></div>';
+    this.open("Game Modes",html,"modes");
+  }
+  openDifficulty(){
+    const diffs=[
+      ["easy","Easy","Slower, less aggressive ghosts. 6 power pellets. More loops in the maze. 3 lives."],
+      ["medium","Medium","Balanced speed and AI. 4 power pellets. 3 lives."],
+      ["hard","Hard","Fast, smart ghosts. Only 3 power pellets. Dead-endier mazes, more ghosts, more slow tiles. 3 lives."]
+    ];
+    const cur=Save.data.settings.difficulty;
+    let html='<p>Difficulty changes ghost speed, AI intelligence, maze loops, power pellet count and ghost count. You can change it anytime - even mid-game.</p><div class="card-grid">';
+    for(const [id,name,desc] of diffs)
+      html+='<div class="card'+(cur===id?" selected":"")+'" data-action="diff-select" data-diff="'+id+'"><div class="c-name">'+name+'</div><div class="c-desc">'+desc+'</div></div>';
+    html+='</div>';
+    this.open("Difficulty",html,"difficulty");
+  }
+  openThemes(){
+    const cur=Save.data.settings.theme;
+    let html='<p>Instant switching - no restart needed. Your choice is saved.</p><div class="card-grid">';
+    for(const key in Themes.themes){
+      const t=Themes.themes[key];
+      html+='<div class="card'+(cur===key?" selected":"")+'" data-action="theme-select" data-theme="'+key+'"><div class="c-name">'+t.name+'</div>'
+        +'<div class="swatch"><i style="background:'+t.bg+'"></i><i style="background:'+t.wall+'"></i><i style="background:'+t.pac+'"></i><i style="background:'+t.accent2+'"></i></div></div>';
+    }
+    html+='</div>';
+    this.open("Themes",html,"themes");
+  }
+  openLevel(){
+    const s=Save.data.settings;
+    let html='<p>Levels are generated procedurally with no maximum. Pick any starting level - higher levels mean bigger mazes, faster and smarter ghosts.</p>'
+      +'<div class="row"><label>Start level</label><input type="number" id="level-input" min="1" max="1000000" value="'+s.startLevel+'"></div>'
+      +'<div class="row">'+[1,5,10,25,50,100].map(v=>'<button class="btn small" data-action="level-quick" data-level="'+v+'">'+v+'</button>').join("")+'</div>'
+      +'<div class="row"><button class="btn gold" data-action="level-start">&#9654; Start At Level</button></div>';
+    this.open("Level Selection",html,"level",()=>this.action("level-start",null));
+  }
+  openCharacters(unlimited){
+    this._charUnlimited=unlimited;
+    const roster=Save.data.roster;
+    let rows="";
+    for(const c of roster){
+      const active=c.id===Save.data.activeId, st=c.stats;
+      rows+='<div class="char-row'+(active?" active":"")+'" data-id="'+c.id+'">'
+        +'<span class="char-preview" style="--pc:'+c.color+'"></span>'
+        +'<input type="text" class="char-name" data-char="name" value="'+esc(c.name)+'" maxlength="14" aria-label="Character name">'
+        +'<input type="color" data-char="color" value="'+c.color+'" aria-label="Color">'
+        +'<input type="range" min="60" max="100" value="'+c.size+'" data-char="size" aria-label="Size">'
+        +'<button class="btn small'+(active?" selected":"")+'" data-action="char-active">'+(active?"Active":"Set Active")+'</button>'
+        +'<button class="btn small" data-action="char-stats">Stats</button>'
+        +'<button class="btn small danger" data-action="char-delete" aria-label="Delete">&#10005;</button>'
+        +'<div class="char-stats hidden">Dots '+fmt(st.dots)+' &middot; Ghosts eaten '+fmt(st.ghosts)+' &middot; Deaths '+fmt(st.deaths)
+        +' &middot; Power-ups '+fmt(st.powerups)+' &middot; Best score '+fmt(st.bestScore)+' &middot; Play time '+Math.floor(st.playTime/60)+'m</div>'
+        +'</div>';
+    }
+    const html='<p>Create as many pac-men as your device can handle. Up to <b>'+DEPLOY_CAP+'</b> play on the board at once (performance cap); the rest stay in your roster. Switch anytime with <b>Tab</b>, number keys <b>1-9</b>, or the Switch button. Size is cosmetic - hitboxes stay fair.</p>'
+      +(unlimited?'<div class="row"><button class="btn gold" data-action="play-unlimited">&#9654; Play Unlimited Mode</button></div>':"")
+      +'<div class="row"><button class="btn primary" data-action="char-add">+ Add Pac-Man</button><span style="color:var(--dim)">'+roster.length+' character'+(roster.length===1?"":"s")+' saved</span></div>'
+      +rows;
+    this.open("Unlimited Pac-Man Characters",html,"characters");
+  }
+  openSettings(){
+    const s=Save.data.settings;
+    const cb=(k,label,hint)=>'<div class="row"><label>'+label+'</label><input type="checkbox" data-setting="'+k+'"'+(s[k]?" checked":"")+'>'+(hint?'<span class="hint">'+hint+'</span>':"")+'</div>';
+    let km='<h3>Co-op key mapping (players 2-4)</h3><p>Player 1: Arrow keys or WASD. Click a button, then press a key. Esc cancels.</p><div class="keymap-grid"><span></span><span>Up</span><span>Right</span><span>Down</span><span>Left</span>';
+    for(let p=0;p<3;p++){
+      km+='<span>P'+(p+2)+'</span>';
+      for(let d=0;d<4;d++)
+        km+='<button class="btn small keybtn" data-action="keymap" data-keymap="'+p+','+d+'">'+esc(s.keymaps[p][d].replace("Key","").replace("Numpad","Num"))+'</button>';
+    }
+    km+='</div>';
+    const html='<h3>Audio</h3>'+cb("music","Background music")+cb("sfx","Sound effects")
+      +'<div class="row"><label>Volume</label><input type="range" min="0" max="100" value="'+Math.round(s.volume*100)+'" data-setting="volume"></div>'
+      +'<h3>Gameplay</h3>'
+      +cb("unlimitedLives","Unlimited lives","Separate from Unlimited Characters: deaths never cost lives.")
+      +cb("sharedLives","Shared team lives (Team mode)","One shared life pool for the whole team.")
+      +cb("idleAI","AI assist for idle pac-men (Unlimited mode)","Non-active characters play automatically. Local AI only - not online multiplayer.")
+      +cb("diagonal","Joystick diagonal input","Diagonal pushes alternate axes for staircase movement.")
+      +cb("showFPS","Show FPS counter")
+      +'<div class="row"><label>Touch controls</label><select data-setting="touchLayout">'
+      +["both","joystick","dpad","none"].map(v=>'<option value="'+v+'"'+(s.touchLayout===v?" selected":"")+'>'+v+'</option>').join("")+'</select></div>'
+      +km
+      +'<h3>Data</h3><div class="row"><button class="btn danger" data-action="reset-progress">Reset All Progress</button><span class="hint">Save data lives in your browser (localStorage). '+((Save.available)?"Storage available.":"Storage unavailable - progress will not persist.")+'</span></div>';
+    this.open("Settings",html,"settings");
+  }
+  openHowTo(){
+    const html='<h3>Goal</h3><p>Eat every dot and power pellet to clear the maze. Levels are unlimited and get harder forever. Ghosts cost you a life on contact - unless they are frightened, frozen, or you carry a shield.</p>'
+      +'<h3>Controls</h3><div class="legend">'
+      +'<div><b>Arrows / WASD</b> - move</div><div><b>Space</b> - pause/resume</div><div><b>Enter</b> - start / restart</div>'
+      +'<div><b>Esc</b> - pause menu</div><div><b>Tab</b> - switch active pac-man</div><div><b>1-9</b> - select character</div>'
+      +'<div><b>Swipe</b> on the maze - move (touch)</div><div><b>Joystick / D-pad</b> - move (touch)</div>'
+      +'<div><b>Co-op</b> - P2-P4 keys set in Settings</div></div>'
+      +'<h3>Collectibles</h3><div class="legend">'
+      +'<div>Dot - 10 pts (combo up to x5)</div><div>Power pellet - 50 pts, ghosts become edible (200/400/800/1600 chain)</div>'
+      +'<div>Lightning - speed boost 6s</div><div>Shield - blocks one hit (8s)</div>'
+      +'<div>Snowflake - freezes ghosts 4s (safe to touch)</div><div>x2 - double points 8s</div>'
+      +'<div>Heart - extra life</div><div>Cherry - bonus fruit points</div>'
+      +'<div>Magnet - attracts nearby pellets 6s</div><div>Tinted tiles - slow obstacles (level 4+)</div>'
+      +'<div>Side tunnel - wraps around the maze</div><div>Random events - fruit frenzy, ghost slow, dot rush</div></div>'
+      +'<h3>Ghosts</h3><div class="legend">'
+      +'<div><b style="color:#ff3b30">Red</b> - aggressive shortest-path chaser, fastest</div>'
+      +'<div><b style="color:#ff7bd5">Pink</b> - ambushes 4 tiles ahead of you</div>'
+      +'<div><b style="color:#35c7ff">Blue</b> - unpredictable strategic flanker</div>'
+      +'<div><b style="color:#ffb347">Orange</b> - patrols corners, chases when close</div></div>'
+      +'<h3>Tips</h3><p>Chain dots quickly for combo multipliers. Save power pellets for emergencies. Use the tunnel - ghosts slow down there. In Team/Unlimited modes, AI teammates help clear pellets; switch to any pac-man instantly.</p>';
+    this.open("How To Play",html,"howto");
+  }
+  openScores(){
+    const hs=Save.data.highScores;
+    let html='<p>Top 10 local runs. All-time best: <b style="color:var(--accent2)">'+fmt(Save.data.high)+'</b></p>';
+    if(!hs.length) html+='<p>No runs recorded yet - go play!</p>';
+    else{
+      html+='<table class="score-table"><tr><th>#</th><th>Score</th><th>Pac</th><th>Mode</th><th>Level</th><th>Date</th></tr>';
+      hs.forEach((e,i)=>{
+        const d=new Date(e.date);
+        html+='<tr><td>'+(i+1)+'</td><td>'+fmt(e.score)+'</td><td>'+esc(e.name)+'</td><td>'+esc(e.mode)+'</td><td>'+e.level+'</td><td>'+(d.getMonth()+1)+'/'+d.getDate()+'</td></tr>';
+      });
+      html+='</table>';
+    }
+    this.open("High Scores",html,"scores");
+  }
+  openStats(){
+    const s=Save.data.stats;
+    const cell=(n,l)=>'<div class="stat-cell"><div class="n">'+n+'</div><div class="l">'+l+'</div></div>';
+    const html='<div class="stat-grid">'
+      +cell(fmt(s.games),"Games played")+cell(fmt(s.dots),"Pellets eaten")+cell(fmt(s.ghosts),"Ghosts eaten")
+      +cell(fmt(s.deaths),"Deaths")+cell(fmt(s.powerups),"Power-ups")+cell(fmt(s.levelsCompleted),"Levels cleared")
+      +cell(fmt(s.bestLevel),"Best level")+cell(Math.floor(s.bestSurvival)+"s","Best survival")+cell(fmt(s.created),"Characters created")
+      +cell(Math.floor(s.playTime/60)+"m","Play time")+cell(fmt(s.totalScore),"Total score")+cell(fmt(Save.data.roster.length),"Roster size")
+      +'</div>';
+    this.open("Statistics",html,"stats");
+  }
+  openAchievements(){
+    let html='<p>'+Save.data.achievements.length+' / '+ACHIEVEMENTS.length+' unlocked. Achievements are earned from real gameplay statistics.</p>';
+    for(const a of ACHIEVEMENTS){
+      const un=Save.data.achievements.includes(a.id);
+      html+='<div class="ach-row'+(un?" unlocked":"")+'"><span class="a-ico">'+(un?a.ico:"\u{1F512}")+'</span><div><div class="a-name">'+a.name+'</div><div class="a-desc">'+a.desc+'</div></div></div>';
+    }
+    this.open("Achievements",html,"achievements");
+  }
+  openPause(){
+    const html='<p>Level '+this.g.level+' - '+this.g.modeName()+' - '+this.g.diff.toUpperCase()+'</p>'
+      +'<div class="row"><button class="btn gold" data-action="resume">&#9654; Resume</button>'
+      +'<button class="btn" data-action="restart-level">Restart Level</button></div>'
+      +'<div class="row"><button class="btn" data-action="settings">Settings</button>'
+      +'<button class="btn" data-action="themes">Themes</button>'
+      +'<button class="btn" data-action="characters">Characters</button></div>'
+      +'<div class="row"><button class="btn danger" data-action="quit-menu">Quit To Menu</button><span class="hint">Progress is saved automatically when you pause.</span></div>';
+    this.open("Paused",html,"pause",()=>this.g.resume());
+  }
+  openGameOver(total){
+    const g=this.g, s=Save.data.stats;
+    const html='<p style="font-size:22px;color:var(--accent2);font-weight:800">SCORE '+fmt(total)+'</p>'
+      +'<p>Level reached: <b>'+g.level+'</b> &middot; Best ever: <b>'+fmt(Save.data.high)+'</b>'
+      +(g.settings.mode==="survival"?' &middot; Survived: <b>'+Math.floor(g.survivalT)+'s</b>':"")+'</p>'
+      +'<p>Pellets '+fmt(s.dots)+' &middot; Ghosts eaten '+fmt(s.ghosts)+' &middot; Levels cleared '+fmt(s.levelsCompleted)+'</p>'
+      +'<div class="row"><button class="btn gold" data-action="go-continue">&#8635; Continue (keep score)</button>'
+      +'<button class="btn primary" data-action="go-restart">Restart Run</button>'
+      +'<button class="btn" data-action="go-menu">Main Menu</button></div>'
+      +'<p class="hint" style="color:var(--dim);font-size:12px">Continue restores 3 lives to every deployed pac-man and keeps your score.</p>';
+    this.open("Game Over",html,"gameover",()=>this.g.restartRun());
+  }
+  updateHUD(){
+    const g=this.g, e=this.el, s=g.settings;
+    e["hud-level"].textContent=g.level;
+    e["hud-score"].textContent=fmt(g.score.total());
+    e["hud-high"].textContent=fmt(Save.data.high);
+    const a=g.pacMan.active;
+    e["hud-name"].textContent=a?a.name:"-";
+    e["hud-name"].style.color=a?a.char.color:"";
+    e["hud-count"].textContent=g.pacMan.deployed.length+"/"+Save.data.roster.length;
+    let lives;
+    if(s.unlimitedLives) lives="\u221E";
+    else if(s.sharedLives&&s.mode==="team") lives=g.teamLives;
+    else lives=a?Math.max(0,a.run.lives):0;
+    e["hud-lives"].textContent=lives;
+    e["hud-ghosts"].textContent=g.ghosts.length;
+    e["hud-diff"].textContent=s.difficulty.toUpperCase();
+    e["hud-theme"].textContent=Themes.current.name.split(" ")[0].toUpperCase();
+    e["hud-fps"].textContent=g.fps;
+    let html="";
+    if(g.fright>0) html+='<span class="fx-badge">\u{1F47B} '+g.fright.toFixed(1)+'s</span>';
+    if(g.freeze>0) html+='<span class="fx-badge">\u2744 '+g.freeze.toFixed(1)+'s</span>';
+    if(g.dotRushT>0) html+='<span class="fx-badge">\u2728 x2 dots</span>';
+    if(g.slowGhostsT>0) html+='<span class="fx-badge">\u{1F40C} ghosts</span>';
+    if(a){
+      const fx=a.run.effects;
+      if(fx.speed>0) html+='<span class="fx-badge">\u26A1 '+fx.speed.toFixed(0)+'s</span>';
+      if(fx.shield>0) html+='<span class="fx-badge">\u{1F6E1} '+fx.shield.toFixed(0)+'s</span>';
+      if(fx.double>0) html+='<span class="fx-badge">x2 '+fx.double.toFixed(0)+'s</span>';
+      if(fx.magnet>0) html+='<span class="fx-badge">\u{1F9F2} '+fx.magnet.toFixed(0)+'s</span>';
+      if(a.run.combo>=10) html+='<span class="fx-badge">COMBO x'+(1+Math.min(4,Math.floor(a.run.combo/10)))+'</span>';
+    }
+    e["hud-effects"].innerHTML=html;
+  }
+}
+/* ============================ BOOT ============================ */
+function boot(){
+  try{
+    G=new GameManager();
+    UI=new UIManager(G);
+    Input=new InputManager(G);
+    Joy=new JoystickController(G);
+    Themes.apply(Save.data.settings.theme);
+    AudioMan.volume=Save.data.settings.volume;
+    AudioMan.musicOn=Save.data.settings.music;
+    AudioMan.sfxOn=Save.data.settings.sfx;
+    document.body.classList.toggle("touch",IS_TOUCH);
+    document.body.dataset.touchlayout=Save.data.settings.touchLayout;
+    document.getElementById("hud-fps-wrap").style.display=Save.data.settings.showFPS?"":"none";
+    UI.refreshMenu(); UI.refreshSound();
+    window.addEventListener("resize",()=>G.resize());
+    window.addEventListener("orientationchange",()=>setTimeout(()=>G.resize(),250));
+    if(window.ResizeObserver) new ResizeObserver(()=>{ if(G.state!=="menu") G.resize(); }).observe(document.getElementById("canvas-wrap"));
+    document.addEventListener("visibilitychange",()=>{ if(document.hidden&&G.state==="playing") G.pause(); });
+    window.addEventListener("beforeunload",()=>{ if(G.state==="playing"||G.state==="paused") G.saveSnapshot(); Save.flush(); });
+    const unlock=()=>{ AudioMan.init(); AudioMan.resume(); if(Save.data.settings.music&&G.state!=="paused") AudioMan.startMusic(); };
+    window.addEventListener("pointerdown",unlock);
+    window.addEventListener("keydown",unlock);
+    if(!Save.available) UI.toast("Browser storage unavailable - progress will not persist this session.","warn");
+    requestAnimationFrame(t=>G.loop(t));
+  }catch(err){
+    const d=document.createElement("div");
+    d.style.cssText="position:fixed;bottom:10px;left:10px;z-index:99;background:#400;color:#fff;padding:10px;border-radius:8px;font-size:12px;max-width:80vw";
+    d.textContent="Startup error: "+(err&&err.message?err.message:err);
+    document.body.appendChild(d);
+  }
+}
+if(HAS_DOM){
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",boot);
+  else boot();
+}
+</script>
+</body>
+</html>
